@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'">
+<title>Cross Sections • DXF</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eef2f5;color:#142f40;font:15px/1.45 "Segoe UI",Arial,sans-serif}main{max-width:1320px;margin:auto;padding:24px 3%}
+header,.row,.legend,.heading{display:flex;align-items:center;justify-content:space-between;gap:12px}h1,h2,p{margin:0}h1{font-size:25px;letter-spacing:-.8px}h2{font-size:16px}header{margin-bottom:22px}header svg{background:#086e68;border-radius:10px;padding:7px}small,p,.note{font-size:13px;color:#526879}article{display:grid;grid-template-columns:340px minmax(0,1fr);gap:20px}
+aside,section,details{background:white;border-radius:14px;border:1px solid #d6dfe4;overflow:hidden;box-shadow:0 4px 14px #16344306}aside,details{padding:21px}button,input,select,.file{font:inherit;color:inherit;border-radius:7px;border:1px solid #bccbd3;padding:9px 11px;background:white;width:100%;font-variant-numeric:tabular-nums}
+button,.file,summary{cursor:pointer;font-weight:600}button:hover,.file:hover{filter:brightness(.95)}button:disabled{opacity:.45;cursor:default}
+.file{position:relative;border:1.5px dashed #6eada6;background:#eff9f7;color:#05655f;font-size:14px;padding:16px 4px;text-align:center;display:block;margin:14px 0 8px;overflow-wrap:anywhere}
+.file:focus-within{outline:2px solid teal}.file input{position:absolute;inset:0;height:100%;opacity:0;cursor:pointer}
+.link{color:#056e69;font-size:13px;width:auto;border:none;padding:3px}label{font-size:13px;display:block;font-weight:600}input,select{margin-top:4px;font-size:15px;font-weight:400}select{font-size:13px}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:13px;margin:13px 0}hr{border:0;border-top:1px solid #e3e9ed;margin:18px 0}input[type=checkbox]{width:auto;accent-color:#00746c;vertical-align:middle;margin:0 6px 2px 0}
+#save{background:#05766c;color:white;border:0;padding:13px;margin:17px 0 6px}#status{color:#a53a1c;font-size:14px;font-weight:600;margin-top:8px}#status:empty{display:none}
+section{display:flex;flex-direction:column}.heading{padding:16px 20px;flex-wrap:wrap}.legend{font-size:13px;gap:15px}.legend i{display:inline-block;width:18px;height:3px;background:#14877e;vertical-align:middle;margin-right:6px}.legend i.gold{background:#df8b1b}
+#map{position:relative;flex:1;min-height:375px;background:#112b3a}canvas{position:absolute;width:100%;height:100%;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+#badge,.tools{position:absolute;top:15px;left:15px;display:flex;gap:5px}#badge{border-radius:5px;font-size:12px;letter-spacing:1px;color:#fff;background:#294757;padding:7px 10px;pointer-events:none}.tools{left:auto;right:15px}.tools button{padding:5px 10px;color:white;background:#234457;border-color:#426171;width:auto;font-size:13px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);padding:18px 4%;gap:12px}.stats b{display:block;font-size:21px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#caption{border-top:1px solid #e2e9ee;padding:12px 4%;overflow-wrap:anywhere}details{margin-top:16px;padding:15px 20px}details p{margin:9px 0}#units{color:#007267}#meta{overflow-wrap:anywhere;margin:6px 0 10px}
+@media(max-width:820px){article{grid-template-columns:1fr}main{padding:15px}header>small{display:none}.stats b{font-size:16px}.legend{gap:8px}#map{min-height:340px}}
+</style>
+<main>
+<header><div class="row"><svg width="44" height="44" viewBox="0 0 32 32" stroke="white" fill="none" stroke-width="2.1"><path d="M3 28Q23 27 28 3" stroke="#ffd07b"/><path d="M5 19L9 34M12 13L24 25M18 6L32 11"/></svg><div><h1>Cross Sections</h1><p>DXF centreline to section lines</p></div></div><small>Offline tool &nbsp; • &nbsp; Files stay on this device</small><a style="color:#056e69;font-size:14px;font-weight:600" href="./CrossSections-Windows.zip" download>Download for Windows (.zip)</a></header>
+<article>
+<aside>
+<div class="row"><h2>Centreline</h2><button class="link" id="demo">Load example</button></div>
+<label class="file" id="drop"><span id="fileLabel">Choose or drop a DXF file</span><input id="file" type="file" accept=".dxf" aria-label="Choose DXF"></label>
+<label id="which">Polyline<select id="path"></select></label>
+<p id="meta"></p>
+<label><input type="checkbox" id="reverse">Reverse centreline direction</label>
+<hr>
+<div class="row"><h2>Section geometry</h2><small id="units"></small></div>
+<div class="fields">
+<label>Spacing<input id="space" type="number" step="any" min="0" value="10"></label>
+<label>First chainage<input id="start" type="number" step="any" min="0" value="0"></label>
+<label>Left length<input id="left" type="number" step="any" min="0" value="25"></label>
+<label>Right length<input id="right" type="number" step="any" min="0" value="25"></label>
+<label>Horizontal angle (°)<input id="hor" type="number" step="any" min="0" max="180" value="90"></label>
+<label>Vertical angle (°)<input id="vert" type="number" step="any" min="-90" max="90" value="0"></label>
+</div>
+<p>90° is perpendicular in plan. A positive vertical angle raises the right end.</p>
+<div id="status" role="alert"></div>
+<button id="save" disabled>Download DXF</button>
+<p style="text-align:center">One file • CROSS_SECTIONS layer</p>
+</aside>
+<section>
+<div class="heading"><h2>Plan view</h2><div class="legend"><span><i class="gold"></i>Centreline</span><span><i></i>Sections</span></div></div>
+<div id="map"><canvas id="plan" aria-label="Plan preview, north up"></canvas><div id="badge">EXAMPLE</div><div class="tools"><button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button><button id="fit">Fit</button></div></div>
+<div class="stats"><div><small>Section count</small><b id="count">—</b></div><div><small>Plan length</small><b id="length">—</b></div><div><small>Last chainage</small><b id="last">—</b></div></div>
+<p id="caption"></p>
+</section>
+</article>
+<details><summary>Input, angle conventions and output</summary>
+<p><b>Input.</b> Choose an ASCII DXF with a model-space LWPOLYLINE or 2D or 3D POLYLINE. If there are several, choose one from the list. Standard XY polylines with circular bulge arcs are supported. Export block contents, splines or meshes as individual polylines first. No unit conversion is applied.</p>
+<p><b>Chainage.</b> Spacing follows the horizontal path, including arc length. Chainage zero is the start indicated by the arrow. Sections stop at the last full interval. A closed path omits a duplicate at the seam. Elevation is interpolated between vertices. At a corner the tangent bisects the incoming and outgoing headings.</p>
+<p><b>Direction.</b> Look forward along the centreline. The horizontal angle is measured clockwise from the local forward tangent to the right arm. The left arm points in the opposite direction. Vertical angle is measured from horizontal toward the right end. Positive angles lower the left end. Lengths are true distances along the inclined line.</p>
+<p><b>Output.</b> One ASCII DXF with a separate 3D LINE per station, from left to right. The centreline and labels are preview only. Check the source units and preview before using the result. On tight bends, long sections can intersect.</p>
+</details>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), {sin,cos,atan2,hypot,abs,PI}=Math,rad=PI/180;
+const fmt=x=>x.toLocaleString('en-US',{maximumFractionDigits:4});
+function check(ok,msg){if(!ok)throw Error(msg)}
+function parseDXF(text){
+ check(!text.includes('\0'),'Binary DXF detected. Please save as ASCII DXF.');
+ const rows=text.replace(/^\uFEFF/,'').split(/\r\n|\n|\r/);
+ let entities=false,record=null,path=null,unit=0,items=[],skipped=0,found=false;
+ function finish(){
+  if(!record)return;
+  const {type,tags}=record;
+  function val(code,def){return tags.find(t=>t[0]===code)?.[1]??def}
+  function num(code,def=0){return Number(val(code,def))}
+  if(type==='SEQEND'){path=null;return}
+  if(type==='VERTEX'){
+   if(path)path.v.push([num(10,NaN),num(20,NaN),path.three?num(30):path.z,num(42)]);
+   return;
+  }
+  path=null;
+  if(num(67)===1||!['POLYLINE','LWPOLYLINE'].includes(type))return;
+  const flags=num(70),three=type==='POLYLINE'&&!!(flags&8);
+  if((type==='POLYLINE'&&(flags&118))||(!three&&(num(210)||num(220)||num(230,1)!==1))){skipped++;return}
+  let item={layer:val(8,'0'),handle:val(5,''),closed:!!(flags&1),three,z:num(type==='POLYLINE'?30:38),v:[]};
+  items.push(item);
+  if(type==='POLYLINE'){path=item;return}
+  let pt;
+  for(let [code,value] of tags){
+   if(code===10){pt=[+value,NaN,item.z,0];item.v.push(pt)}
+   if(pt&&code===20)pt[1]=+value;
+   if(pt&&code===42)pt[3]=+value;
+  }
+  check(num(90,item.v.length)===item.v.length,'Invalid LWPOLYLINE vertex count.');
+ }
+ for(let i=0;i+1<rows.length;i+=2){
+  let code=+rows[i].trim(),s=rows[i+1].trim();
+  if(code===999)continue;
+  if(!entities){
+   if(code===9&&s==='$INSUNITS')unit=+rows[i+3]||0;
+   if(code===2&&s==='ENTITIES'){entities=found=true}
+   continue;
+  }
+  if(code===0){
+   finish();
+   if(s==='ENDSEC'){entities=false;break}
+   record={type:s,tags:[]};
+  }else if(record)record.tags.push([code,s]);
+ }
+ check(found&&!entities,'Missing or incomplete DXF ENTITIES section. Use an ASCII DXF.');
+ check(items.length,'No supported model-space polyline. Use an unfitted 2D XY or 3D POLYLINE or LWPOLYLINE outside blocks.');
+ return {items,unit,skipped};
+}
+function build(item,reverse){
+ const v=item.v,n=v.length;
+ check(n>=2&&v.every(p=>p.every(Number.isFinite)),'Missing or invalid polyline coordinates.');
+ const segments=[],trace=[];let length=0;
+ for(let k=0;k<n-1+Number(item.closed);k++){
+  const i=reverse?(2*n-2-k+Number(item.closed))%n:k;
+  const a=v[reverse?(i+1)%n:i],b=v[reverse?i:(i+1)%n];
+  const dx=b[0]-a[0],dy=b[1]-a[1],c=hypot(dx,dy),bulge=v[i][3]*(reverse?-1:1);
+  if(!c){check(a[2]===b[2]&&!bulge,'Vertical or degenerate segment has no plan direction.');continue}
+  check(!item.three||!bulge,'3D POLYLINE with bulges is unsupported.');
+  const turn=4*Math.atan(bulge),t=atan2(dy,dx)-turn/2;
+  const len=turn?c*turn/(2*sin(turn/2)):c;
+  function sample(f){
+   const half=f*turn/2,d=half?len*f*sin(half)/half:len*f;
+   return [a[0]+d*cos(t+half),a[1]+d*sin(t+half),a[2]+(b[2]-a[2])*f,t+2*half];
+  }
+  segments.push({start:length,len,sample,t,end:t+turn});
+  length+=len;
+  let m=Math.max(1,Math.ceil(abs(turn)/(2*rad)));
+  for(let j=0;j<m;j++)trace.push(sample(j/m));
+ }
+ check(length>0&&Number.isFinite(length),'Polyline has no usable horizontal length.');
+ trace.push(segments.at(-1).sample(1));
+ return {length,segments,trace,closed:item.closed};
+}
+function generate(g,opts){
+ const {space,start,left,right,hor,vert}=opts;
+ check(Object.values(opts).every(Number.isFinite),'Complete all six numeric fields.');
+ check(space>0,'Spacing must be positive.');
+ check(left>=0&&right>=0&&left+right>0,'Use nonnegative lengths with at least one positive arm.');
+ check(hor>=0&&hor<=180&&abs(vert)<90,'Use horizontal 0° to 180° and vertical strictly between −90° and 90°.');
+ const {length:L,segments:S,closed}=g,eps=Math.min(space*1e-7,1e-9+L*1e-12);
+ check(start>=0&&start<=L+eps&&(!closed||start<L-eps),'First chainage must be on the centreline.');
+ check((L-start)/space<100000,'Increase spacing to limit the file to 100,000 sections.');
+ let j=0,out=[];
+ for(let i=0;i<100000;i++){
+  let ch=start+i*space;
+  if(closed?ch>=L-eps:ch>L+eps)break;
+  ch=Math.min(ch,L);
+  while(j+1<S.length&&S[j+1].start<=ch+eps)j++;
+  const s=S[j],f=Math.min(1,Math.max(0,(ch-s.start)/s.len));
+  let [x,y,z,t]=s.sample(f);
+  if(abs(ch-s.start)<=eps&&(j||closed)){
+   const p=S[(j+S.length-1)%S.length].end;
+   check(cos(t-p)>-1+1e-12,'Direction reverses at chainage '+fmt(ch)+'. Shift the first chainage.');
+   t=atan2(sin(t)+sin(p),cos(t)+cos(p));
+  }
+  const h=t-hor*rad,u=vert*rad;
+  const end=d=>[x+d*cos(u)*cos(h),y+d*cos(u)*sin(h),z+d*sin(u)];
+  const a=end(-left),b=end(right);
+  check([...a,...b].every(Number.isFinite)&&a.some((x,k)=>x!==b[k]),'Invalid or too small section length.');
+  out.push({a,b,ch});
+ }
+ return out;
+}
+const template="  0\nSECTION\n  2\nHEADER\n  9\n$ACADVER\n  1\nAC1015\n  9\n$ACADMAINTVER\n 70\n6\n  9\n$DWGCODEPAGE\n  3\nANSI_1252\n  9\n$INSBASE\n 10\n0.0\n 20\n0.0\n 30\n0.0\n  9\n$EXTMIN\n 10\n@LOW0@\n 20\n@LOW1@\n 30\n@LOW2@\n  9\n$EXTMAX\n 10\n@HIGH0@\n 20\n@HIGH1@\n 30\n@HIGH2@\n  9\n$LIMMIN\n 10\n0.0\n 20\n0.0\n  9\n$LIMMAX\n 10\n420.0\n 20\n297.0\n  9\n$ORTHOMODE\n 70\n0\n  9\n$REGENMODE\n 70\n1\n  9\n$FILLMODE\n 70\n1\n  9\n$QTEXTMODE\n 70\n0\n  9\n$MIRRTEXT\n 70\n1\n  9\n$LTSCALE\n 40\n1.0\n  9\n$ATTMODE\n 70\n1\n  9\n$TEXTSIZE\n 40\n2.5\n  9\n$TRACEWID\n 40\n1.0\n  9\n$TEXTSTYLE\n  7\nStandard\n  9\n$CLAYER\n  8\n0\n  9\n$CELTYPE\n  6\nByLayer\n  9\n$CECOLOR\n 62\n256\n  9\n$CELTSCALE\n 40\n1.0\n  9\n$DISPSILH\n 70\n0\n  9\n$DIMSCALE\n 40\n1.0\n  9\n$DIMASZ\n 40\n2.5\n  9\n$DIMEXO\n 40\n0.625\n  9\n$DIMDLI\n 40\n3.75\n  9\n$DIMRND\n 40\n0.0\n  9\n$DIMDLE\n 40\n0.0\n  9\n$DIMEXE\n 40\n1.25\n  9\n$DIMTP\n 40\n0.0\n  9\n$DIMTM\n 40\n0.0\n  9\n$DIMTXT\n 40\n2.5\n  9\n$DIMCEN\n 40\n2.5\n  9\n$DIMTSZ\n 40\n0.0\n  9\n$DIMTOL\n 70\n0\n  9\n$DIMLIM\n 70\n0\n  9\n$DIMTIH\n 70\n0\n  9\n$DIMTOH\n 70\n0\n  9\n$DIMSE1\n 70\n0\n  9\n$DIMSE2\n 70\n0\n  9\n$DIMTAD\n 70\n1\n  9\n$DIMZIN\n 70\n8\n  9\n$DIMBLK\n  1\n\n  9\n$DIMASO\n 70\n1\n  9\n$DIMSHO\n 70\n1\n  9\n$DIMPOST\n  1\n\n  9\n$DIMAPOST\n  1\n\n  9\n$DIMALT\n 70\n0\n  9\n$DIMALTD\n 70\n3\n  9\n$DIMALTF\n 40\n0.03937007874\n  9\n$DIMLFAC\n 40\n1.0\n  9\n$DIMTOFL\n 70\n1\n  9\n$DIMTVP\n 40\n0.0\n  9\n$DIMTIX\n 70\n0\n  9\n$DIMSOXD\n 70\n0\n  9\n$DIMSAH\n 70\n0\n  9\n$DIMBLK1\n  1\n\n  9\n$DIMBLK2\n  1\n\n  9\n$DIMSTYLE\n  2\nISO-25\n  9\n$DIMCLRD\n 70\n0\n  9\n$DIMCLRE\n 70\n0\n  9\n$DIMCLRT\n 70\n0\n  9\n$DIMTFAC\n 40\n1.0\n  9\n$DIMGAP\n 40\n0.625\n  9\n$DIMJUST\n 70\n0\n  9\n$DIMSD1\n 70\n0\n  9\n$DIMSD2\n 70\n0\n  9\n$DIMTOLJ\n 70\n0\n  9\n$DIMTZIN\n 70\n8\n  9\n$DIMALTZ\n 70\n0\n  9\n$DIMALTTZ\n 70\n0\n  9\n$DIMUPT\n 70\n0\n  9\n$DIMDEC\n 70\n2\n  9\n$DIMTDEC\n 70\n2\n  9\n$DIMALTU\n 70\n2\n  9\n$DIMALTTD\n 70\n3\n  9\n$DIMTXSTY\n  7\nStandard\n  9\n$DIMAUNIT\n 70\n0\n  9\n$DIMADEC\n 70\n0\n  9\n$DIMALTRND\n 40\n0.0\n  9\n$DIMAZIN\n 70\n0\n  9\n$DIMDSEP\n 70\n44\n  9\n$DIMATFIT\n 70\n3\n  9\n$DIMFRAC\n 70\n0\n  9\n$DIMLDRBLK\n  1\n\n  9\n$DIMLUNIT\n 70\n2\n  9\n$DIMLWD\n 70\n-2\n  9\n$DIMLWE\n 70\n-2\n  9\n$DIMTMOVE\n 70\n0\n  9\n$LUNITS\n 70\n2\n  9\n$LUPREC\n 70\n4\n  9\n$SKETCHINC\n 40\n1.0\n  9\n$FILLETRAD\n 40\n10.0\n  9\n$AUNITS\n 70\n0\n  9\n$AUPREC\n 70\n2\n  9\n$MENU\n  1\n.\n  9\n$ELEVATION\n 40\n0.0\n  9\n$PELEVATION\n 40\n0.0\n  9\n$THICKNESS\n 40\n0.0\n  9\n$LIMCHECK\n 70\n0\n  9\n$CHAMFERA\n 40\n0.0\n  9\n$CHAMFERB\n 40\n0.0\n  9\n$CHAMFERC\n 40\n0.0\n  9\n$CHAMFERD\n 40\n0.0\n  9\n$SKPOLY\n 70\n0\n  9\n$TDCREATE\n 40\n2461403.5578125\n  9\n$TDUCREATE\n 40\n2458532.153996898\n  9\n$TDUPDATE\n 40\n2461403.5578125\n  9\n$TDUUPDATE\n 40\n2458532.1544311\n  9\n$TDINDWG\n 40\n0.0\n  9\n$TDUSRTIMER\n 40\n0.0\n  9\n$USRTIMER\n 70\n1\n  9\n$ANGBASE\n 50\n0.0\n  9\n$ANGDIR\n 70\n0\n  9\n$PDMODE\n 70\n0\n  9\n$PDSIZE\n 40\n0.0\n  9\n$PLINEWID\n 40\n0.0\n  9\n$SPLFRAME\n 70\n0\n  9\n$SPLINETYPE\n 70\n6\n  9\n$SPLINESEGS\n 70\n8\n  9\n$HANDSEED\n  5\n@HANDLE@\n  9\n$SURFTAB1\n 70\n6\n  9\n$SURFTAB2\n 70\n6\n  9\n$SURFTYPE\n 70\n6\n  9\n$SURFU\n 70\n6\n  9\n$SURFV\n 70\n6\n  9\n$UCSBASE\n  2\n\n  9\n$UCSNAME\n  2\n\n  9\n$UCSORG\n 10\n0.0\n 20\n0.0\n 30\n0.0\n  9\n$UCSXDIR\n 10\n1.0\n 20\n0.0\n 30\n0.0\n  9\n$UCSYDIR\n 10\n0.0\n 20\n1.0\n 30\n0.0\n  9\n$UCSORTHOREF\n  2\n\n  9\n$UCSORTHOVIEW\n 70\n0\n  9\n$UCSORGTOP\n 10\n0.0\n 20\n0.0\n 30\n0.0\n  9\n$UCSORGBOTTOM\n 10\n0.0\n 20\n0.0\n 30\n0.0\n  9\n$UCSORGLEFT\n 10\n0.0\n 20\n0.0\n 30\n0.0\n  9\n$UCSORGRIGHT\n 10\n0.0\n 20\n0.0\n 30\n0.0\n  9\n$UCSORGFRONT\n 10\n0.0\n 20\n0.0\n 30\n0.0\n  9\n$UCSORGBACK\n 10\n0.0\n 20\n0.0\n 30\n0.0\n  9\n$PUCSBASE\n  2\n\n  9\n$PUCSNAME\n  2\n\n  9\n$PUCSORG\n 10\n0.0\n 20\n0.0\n 30\n0.0\n  9\n$PUCSXDIR\n 10\n1.0\n 20\n0.0\n 30\n0.0\n  9\n$PUCSYDIR\n 10\n0.0\n 20\n1.0\n 30\n0.0\n  9\n$PUCSORTHOREF\n  2\n\n  9\n$PUCSORTHOVIEW\n 70\n0\n  9\n$PUCSORGTOP\n 10\n0.0\n 20\n0.0\n 30\n0.0\n  9\n$PUCSORGBOTTOM\n 10\n0.0\n 20\n0.0\n 30\n0.0\n  9\n$PUCSORGLEFT\n 10\n0.0\n 20\n0.0\n 30\n0.0\n  9\n$PUCSORGRIGHT\n 10\n0.0\n 20\n0.0\n 30\n0.0\n  9\n$PUCSORGFRONT\n 10\n0.0\n 20\n0.0\n 30\n0.0\n  9\n$PUCSORGBACK\n 10\n0.0\n 20\n0.0\n 30\n0.0\n  9\n$USERI1\n 70\n0\n  9\n$USERI2\n 70\n0\n  9\n$USERI3\n 70\n0\n  9\n$USERI4\n 70\n0\n  9\n$USERI5\n 70\n0\n  9\n$USERR1\n 40\n0.0\n  9\n$USERR2\n 40\n0.0\n  9\n$USERR3\n 40\n0.0\n  9\n$USERR4\n 40\n0.0\n  9\n$USERR5\n 40\n0.0\n  9\n$WORLDVIEW\n 70\n1\n  9\n$SHADEDGE\n 70\n3\n  9\n$SHADEDIF\n 70\n70\n  9\n$TILEMODE\n 70\n1\n  9\n$MAXACTVP\n 70\n64\n  9\n$PINSBASE\n 10\n0.0\n 20\n0.0\n 30\n0.0\n  9\n$PLIMCHECK\n 70\n0\n  9\n$PEXTMIN\n 10\n1e+20\n 20\n1e+20\n 30\n1e+20\n  9\n$PEXTMAX\n 10\n-1e+20\n 20\n-1e+20\n 30\n-1e+20\n  9\n$PLIMMIN\n 10\n0.0\n 20\n0.0\n  9\n$PLIMMAX\n 10\n420.0\n 20\n297.0\n  9\n$UNITMODE\n 70\n0\n  9\n$VISRETAIN\n 70\n1\n  9\n$PLINEGEN\n 70\n0\n  9\n$PSLTSCALE\n 70\n1\n  9\n$TREEDEPTH\n 70\n3020\n  9\n$CMLSTYLE\n  2\nStandard\n  9\n$CMLJUST\n 70\n0\n  9\n$CMLSCALE\n 40\n20.0\n  9\n$PROXYGRAPHICS\n 70\n1\n  9\n$MEASUREMENT\n 70\n1\n  9\n$CELWEIGHT\n370\n-1\n  9\n$ENDCAPS\n280\n0\n  9\n$JOINSTYLE\n280\n0\n  9\n$LWDISPLAY\n290\n0\n  9\n$INSUNITS\n 70\n@UNIT@\n  9\n$HYPERLINKBASE\n  1\n\n  9\n$STYLESHEET\n  1\n\n  9\n$XEDIT\n290\n1\n  9\n$CEPSNTYPE\n380\n0\n  9\n$PSTYLEMODE\n290\n1\n  9\n$FINGERPRINTGUID\n  2\n{5C95A282-94DE-4B4A-8464-5264348F0B56}\n  9\n$VERSIONGUID\n  2\n{33185A40-F485-482A-96B5-92C111CFDCDD}\n  9\n$EXTNAMES\n290\n1\n  9\n$PSVPSCALE\n 40\n0.0\n  9\n$OLESTARTUP\n290\n0\n  0\nENDSEC\n  0\nSECTION\n  2\nCLASSES\n  0\nCLASS\n  1\nACDBDICTIONARYWDFLT\n  2\nAcDbDictionaryWithDefault\n  3\nObjectDBX Classes\n 90\n0\n280\n0\n281\n0\n  0\nCLASS\n  1\nSUN\n  2\nAcDbSun\n  3\nSCENEOE\n 90\n1153\n280\n0\n281\n0\n  0\nCLASS\n  1\nVISUALSTYLE\n  2\nAcDbVisualStyle\n  3\nObjectDBX Classes\n 90\n4095\n280\n0\n281\n0\n  0\nCLASS\n  1\nMATERIAL\n  2\nAcDbMaterial\n  3\nObjectDBX Classes\n 90\n1153\n280\n0\n281\n0\n  0\nCLASS\n  1\nSCALE\n  2\nAcDbScale\n  3\nObjectDBX Classes\n 90\n1153\n280\n0\n281\n0\n  0\nCLASS\n  1\nTABLESTYLE\n  2\nAcDbTableStyle\n  3\nObjectDBX Classes\n 90\n4095\n280\n0\n281\n0\n  0\nCLASS\n  1\nMLEADERSTYLE\n  2\nAcDbMLeaderStyle\n  3\nACDB_MLEADERSTYLE_CLASS\n 90\n4095\n280\n0\n281\n0\n  0\nCLASS\n  1\nDICTIONARYVAR\n  2\nAcDbDictionaryVar\n  3\nObjectDBX Classes\n 90\n0\n280\n0\n281\n0\n  0\nCLASS\n  1\nCELLSTYLEMAP\n  2\nAcDbCellStyleMap\n  3\nObjectDBX Classes\n 90\n1152\n280\n0\n281\n0\n  0\nCLASS\n  1\nMENTALRAYRENDERSETTINGS\n  2\nAcDbMentalRayRenderSettings\n  3\nSCENEOE\n 90\n1024\n280\n0\n281\n0\n  0\nCLASS\n  1\nACDBDETAILVIEWSTYLE\n  2\nAcDbDetailViewStyle\n  3\nObjectDBX Classes\n 90\n1025\n280\n0\n281\n0\n  0\nCLASS\n  1\nACDBSECTIONVIEWSTYLE\n  2\nAcDbSectionViewStyle\n  3\nObjectDBX Classes\n 90\n1025\n280\n0\n281\n0\n  0\nCLASS\n  1\nRASTERVARIABLES\n  2\nAcDbRasterVariables\n  3\nISM\n 90\n0\n280\n0\n281\n0\n  0\nCLASS\n  1\nACDBPLACEHOLDER\n  2\nAcDbPlaceHolder\n  3\nObjectDBX Classes\n 90\n0\n280\n0\n281\n0\n  0\nCLASS\n  1\nLAYOUT\n  2\nAcDbLayout\n  3\nObjectDBX Classes\n 90\n0\n280\n0\n281\n0\n  0\nENDSEC\n  0\nSECTION\n  2\nTABLES\n  0\nTABLE\n  2\nVPORT\n  5\n8\n330\n0\n100\nAcDbSymbolTable\n 70\n1\n  0\nVPORT\n  5\n23\n330\n8\n100\nAcDbSymbolTableRecord\n100\nAcDbViewportTableRecord\n  2\n*Active\n 70\n0\n 10\n0.0\n 20\n0.0\n 11\n1.0\n 21\n1.0\n 12\n@X@\n 22\n@Y@\n 13\n0.0\n 23\n0.0\n 14\n0.5\n 24\n0.5\n 15\n0.5\n 25\n0.5\n 16\n0.0\n 26\n0.0\n 36\n1.0\n 17\n0.0\n 27\n0.0\n 37\n0.0\n 40\n@HEIGHT@\n 41\n1.34\n 42\n50.0\n 43\n0.0\n 44\n0.0\n 50\n0.0\n 51\n0.0\n 71\n0\n 72\n1000\n 73\n1\n 74\n3\n 75\n0\n 76\n0\n 77\n0\n 78\n0\n281\n0\n 65\n0\n146\n0.0\n  0\nENDTAB\n  0\nTABLE\n  2\nLTYPE\n  5\n2\n330\n0\n100\nAcDbSymbolTable\n 70\n3\n  0\nLTYPE\n  5\n24\n330\n2\n100\nAcDbSymbolTableRecord\n100\nAcDbLinetypeTableRecord\n  2\nByBlock\n 70\n0\n  3\n\n 72\n65\n 73\n0\n 40\n0.0\n  0\nLTYPE\n  5\n25\n330\n2\n100\nAcDbSymbolTableRecord\n100\nAcDbLinetypeTableRecord\n  2\nByLayer\n 70\n0\n  3\n\n 72\n65\n 73\n0\n 40\n0.0\n  0\nLTYPE\n  5\n26\n330\n2\n100\nAcDbSymbolTableRecord\n100\nAcDbLinetypeTableRecord\n  2\nContinuous\n 70\n0\n  3\n\n 72\n65\n 73\n0\n 40\n0.0\n  0\nENDTAB\n  0\nTABLE\n  2\nLAYER\n  5\n1\n330\n0\n100\nAcDbSymbolTable\n 70\n3\n  0\nLAYER\n  5\n27\n330\n1\n100\nAcDbSymbolTableRecord\n100\nAcDbLayerTableRecord\n  2\n0\n 70\n0\n 62\n7\n  6\nContinuous\n370\n-3\n390\n13\n  0\nLAYER\n  5\n28\n330\n1\n100\nAcDbSymbolTableRecord\n100\nAcDbLayerTableRecord\n  2\nDefpoints\n 70\n0\n 62\n7\n  6\nContinuous\n290\n0\n370\n-3\n390\n13\n  0\nLAYER\n  5\n2F\n330\n1\n100\nAcDbSymbolTableRecord\n100\nAcDbLayerTableRecord\n  2\nCROSS_SECTIONS\n 70\n0\n 62\n4\n  6\nContinuous\n370\n-3\n390\n13\n  0\nENDTAB\n  0\nTABLE\n  2\nSTYLE\n  5\n5\n330\n0\n100\nAcDbSymbolTable\n 70\n1\n  0\nSTYLE\n  5\n29\n330\n5\n100\nAcDbSymbolTableRecord\n100\nAcDbTextStyleTableRecord\n  2\nStandard\n 70\n0\n 40\n0.0\n 41\n1.0\n 50\n0.0\n 71\n0\n 42\n2.5\n  3\ntxt\n  4\n\n  0\nENDTAB\n  0\nTABLE\n  2\nVIEW\n  5\n7\n330\n0\n100\nAcDbSymbolTable\n 70\n0\n  0\nENDTAB\n  0\nTABLE\n  2\nUCS\n  5\n6\n330\n0\n100\nAcDbSymbolTable\n 70\n0\n  0\nENDTAB\n  0\nTABLE\n  2\nAPPID\n  5\n3\n330\n0\n100\nAcDbSymbolTable\n 70\n3\n  0\nAPPID\n  5\n2A\n330\n3\n100\nAcDbSymbolTableRecord\n100\nAcDbRegAppTableRecord\n  2\nACAD\n 70\n0\n  0\nAPPID\n  5\n31\n330\n3\n100\nAcDbSymbolTableRecord\n100\nAcDbRegAppTableRecord\n  2\nHATCHBACKGROUNDCOLOR\n 70\n0\n  0\nAPPID\n  5\n32\n330\n3\n100\nAcDbSymbolTableRecord\n100\nAcDbRegAppTableRecord\n  2\nEZDXF\n 70\n0\n  0\nENDTAB\n  0\nTABLE\n  2\nDIMSTYLE\n  5\n4\n330\n0\n100\nAcDbSymbolTable\n 70\n1\n100\nAcDbDimStyleTable\n  0\nDIMSTYLE\n105\n2B\n330\n4\n100\nAcDbSymbolTableRecord\n100\nAcDbDimStyleTableRecord\n  2\nStandard\n 70\n0\n  3\n\n  4\n\n 40\n1.0\n 41\n2.5\n 42\n0.625\n 43\n3.75\n 44\n1.25\n 45\n0.0\n 46\n0.0\n 47\n0.0\n 48\n0.0\n140\n2.5\n141\n2.5\n142\n0.0\n143\n0.03937007874\n144\n1.0\n145\n0.0\n146\n1.0\n147\n0.625\n148\n0.0\n 71\n0\n 72\n0\n 73\n0\n 74\n0\n 75\n0\n 76\n0\n 77\n1\n 78\n8\n 79\n3\n170\n0\n171\n3\n172\n1\n173\n0\n174\n0\n175\n0\n176\n0\n177\n0\n178\n0\n179\n2\n271\n2\n272\n2\n273\n2\n274\n3\n275\n0\n276\n0\n277\n2\n278\n44\n279\n0\n280\n0\n281\n0\n282\n0\n283\n0\n284\n8\n285\n0\n286\n0\n288\n0\n289\n3\n371\n-2\n372\n-2\n  0\nENDTAB\n  0\nTABLE\n  2\nBLOCK_RECORD\n  5\n9\n330\n0\n100\nAcDbSymbolTable\n 70\n2\n  0\nBLOCK_RECORD\n  5\n17\n330\n9\n100\nAcDbSymbolTableRecord\n100\nAcDbBlockTableRecord\n  2\n*Model_Space\n340\n1A\n  0\nBLOCK_RECORD\n  5\n1B\n330\n9\n100\nAcDbSymbolTableRecord\n100\nAcDbBlockTableRecord\n  2\n*Paper_Space\n340\n1E\n  0\nENDTAB\n  0\nENDSEC\n  0\nSECTION\n  2\nBLOCKS\n  0\nBLOCK\n  5\n18\n330\n17\n100\nAcDbEntity\n  8\n0\n100\nAcDbBlockBegin\n  2\n*Model_Space\n 70\n0\n 10\n0.0\n 20\n0.0\n 30\n0.0\n  3\n*Model_Space\n  1\n\n  0\nENDBLK\n  5\n19\n330\n17\n100\nAcDbEntity\n  8\n0\n100\nAcDbBlockEnd\n  0\nBLOCK\n  5\n1C\n330\n1B\n100\nAcDbEntity\n  8\n0\n100\nAcDbBlockBegin\n  2\n*Paper_Space\n 70\n0\n 10\n0.0\n 20\n0.0\n 30\n0.0\n  3\n*Paper_Space\n  1\n\n  0\nENDBLK\n  5\n1D\n330\n1B\n100\nAcDbEntity\n  8\n0\n100\nAcDbBlockEnd\n  0\nENDSEC\n  0\nSECTION\n  2\nENTITIES\n@DATA@  0\nENDSEC\n  0\nSECTION\n  2\nOBJECTS\n  0\nDICTIONARY\n  5\nA\n330\n0\n100\nAcDbDictionary\n281\n1\n  3\nACAD_COLOR\n350\nB\n  3\nACAD_GROUP\n350\nC\n  3\nACAD_LAYOUT\n350\nD\n  3\nACAD_MATERIAL\n350\nE\n  3\nACAD_MLEADERSTYLE\n350\nF\n  3\nACAD_MLINESTYLE\n350\n10\n  3\nACAD_PLOTSETTINGS\n350\n11\n  3\nACAD_PLOTSTYLENAME\n350\n12\n  3\nACAD_SCALELIST\n350\n14\n  3\nACAD_TABLESTYLE\n350\n15\n  3\nACAD_VISUALSTYLE\n350\n16\n  3\nEZDXF_META\n350\n2D\n  0\nDICTIONARY\n  5\nB\n330\nA\n100\nAcDbDictionary\n281\n1\n  0\nDICTIONARY\n  5\nC\n330\nA\n100\nAcDbDictionary\n281\n1\n  0\nDICTIONARY\n  5\nD\n330\nA\n100\nAcDbDictionary\n281\n1\n  3\nModel\n350\n1A\n  3\nLayout1\n350\n1E\n  0\nDICTIONARY\n  5\nE\n330\nA\n100\nAcDbDictionary\n281\n1\n  3\nByBlock\n350\n1F\n  3\nByLayer\n350\n20\n  3\nGlobal\n350\n21\n  0\nDICTIONARY\n  5\nF\n330\nA\n100\nAcDbDictionary\n281\n1\n  3\nStandard\n350\n2C\n  0\nDICTIONARY\n  5\n10\n330\nA\n100\nAcDbDictionary\n281\n1\n  3\nStandard\n350\n22\n  0\nDICTIONARY\n  5\n11\n330\nA\n100\nAcDbDictionary\n281\n1\n  0\nACDBDICTIONARYWDFLT\n  5\n12\n330\nA\n100\nAcDbDictionary\n281\n1\n  3\nNormal\n350\n13\n100\nAcDbDictionaryWithDefault\n340\n13\n  0\nACDBPLACEHOLDER\n  5\n13\n330\n12\n  0\nDICTIONARY\n  5\n14\n330\nA\n100\nAcDbDictionary\n281\n1\n  0\nDICTIONARY\n  5\n15\n330\nA\n100\nAcDbDictionary\n281\n1\n  0\nDICTIONARY\n  5\n16\n330\nA\n100\nAcDbDictionary\n281\n1\n  0\nLAYOUT\n  5\n1A\n330\nD\n100\nAcDbPlotSettings\n  1\n\n  4\nA3\n  6\n\n 40\n7.5\n 41\n20.0\n 42\n7.5\n 43\n20.0\n 44\n420.0\n 45\n297.0\n 46\n0.0\n 47\n0.0\n 48\n0.0\n 49\n0.0\n140\n0.0\n141\n0.0\n142\n1.0\n143\n1.0\n 70\n1024\n 72\n1\n 73\n0\n 74\n5\n  7\n\n 75\n16\n 76\n0\n 77\n2\n 78\n300\n147\n1.0\n148\n0.0\n149\n0.0\n100\nAcDbLayout\n  1\nModel\n 70\n1\n 71\n0\n 10\n0.0\n 20\n0.0\n 11\n420.0\n 21\n297.0\n 12\n0.0\n 22\n0.0\n 32\n0.0\n 14\n1e+20\n 24\n1e+20\n 34\n1e+20\n 15\n-1e+20\n 25\n-1e+20\n 35\n-1e+20\n146\n0.0\n 13\n0.0\n 23\n0.0\n 33\n0.0\n 16\n1.0\n 26\n0.0\n 36\n0.0\n 17\n0.0\n 27\n1.0\n 37\n0.0\n 76\n1\n330\n17\n  0\nLAYOUT\n  5\n1E\n330\nD\n100\nAcDbPlotSettings\n  1\n\n  4\nA3\n  6\n\n 40\n7.5\n 41\n20.0\n 42\n7.5\n 43\n20.0\n 44\n420.0\n 45\n297.0\n 46\n0.0\n 47\n0.0\n 48\n0.0\n 49\n0.0\n140\n0.0\n141\n0.0\n142\n1.0\n143\n1.0\n 70\n0\n 72\n1\n 73\n0\n 74\n5\n  7\n\n 75\n16\n 76\n0\n 77\n2\n 78\n300\n147\n1.0\n148\n0.0\n149\n0.0\n100\nAcDbLayout\n  1\nLayout1\n 70\n1\n 71\n1\n 10\n0.0\n 20\n0.0\n 11\n420.0\n 21\n297.0\n 12\n0.0\n 22\n0.0\n 32\n0.0\n 14\n1e+20\n 24\n1e+20\n 34\n1e+20\n 15\n-1e+20\n 25\n-1e+20\n 35\n-1e+20\n146\n0.0\n 13\n0.0\n 23\n0.0\n 33\n0.0\n 16\n1.0\n 26\n0.0\n 36\n0.0\n 17\n0.0\n 27\n1.0\n 37\n0.0\n 76\n1\n330\n1B\n  0\nMATERIAL\n  5\n1F\n102\n{ACAD_REACTORS\n330\nE\n102\n}\n330\nE\n100\nAcDbMaterial\n  1\nByBlock\n  2\n\n 70\n0\n 40\n1.0\n 71\n1\n 41\n1.0\n 91\n-1023410177\n 42\n1.0\n 72\n1\n  3\n\n 73\n1\n 74\n1\n 75\n1\n 44\n0.5\n 73\n0\n 45\n1.0\n 46\n1.0\n 77\n1\n  4\n\n 78\n1\n 79\n1\n170\n1\n 48\n1.0\n171\n1\n  6\n\n172\n1\n173\n1\n174\n1\n140\n1.0\n141\n1.0\n175\n1\n  7\n\n176\n1\n177\n1\n178\n1\n143\n1.0\n179\n1\n  8\n\n270\n1\n271\n1\n272\n1\n145\n1.0\n146\n1.0\n273\n1\n  9\n\n274\n1\n275\n1\n276\n1\n 42\n1.0\n 72\n1\n  3\n\n 73\n1\n 74\n1\n 75\n1\n 94\n63\n  0\nMATERIAL\n  5\n20\n102\n{ACAD_REACTORS\n330\nE\n102\n}\n330\nE\n100\nAcDbMaterial\n  1\nByLayer\n  2\n\n 70\n0\n 40\n1.0\n 71\n1\n 41\n1.0\n 91\n-1023410177\n 42\n1.0\n 72\n1\n  3\n\n 73\n1\n 74\n1\n 75\n1\n 44\n0.5\n 73\n0\n 45\n1.0\n 46\n1.0\n 77\n1\n  4\n\n 78\n1\n 79\n1\n170\n1\n 48\n1.0\n171\n1\n  6\n\n172\n1\n173\n1\n174\n1\n140\n1.0\n141\n1.0\n175\n1\n  7\n\n176\n1\n177\n1\n178\n1\n143\n1.0\n179\n1\n  8\n\n270\n1\n271\n1\n272\n1\n145\n1.0\n146\n1.0\n273\n1\n  9\n\n274\n1\n275\n1\n276\n1\n 42\n1.0\n 72\n1\n  3\n\n 73\n1\n 74\n1\n 75\n1\n 94\n63\n  0\nMATERIAL\n  5\n21\n102\n{ACAD_REACTORS\n330\nE\n102\n}\n330\nE\n100\nAcDbMaterial\n  1\nGlobal\n  2\n\n 70\n0\n 40\n1.0\n 71\n1\n 41\n1.0\n 91\n-1023410177\n 42\n1.0\n 72\n1\n  3\n\n 73\n1\n 74\n1\n 75\n1\n 44\n0.5\n 73\n0\n 45\n1.0\n 46\n1.0\n 77\n1\n  4\n\n 78\n1\n 79\n1\n170\n1\n 48\n1.0\n171\n1\n  6\n\n172\n1\n173\n1\n174\n1\n140\n1.0\n141\n1.0\n175\n1\n  7\n\n176\n1\n177\n1\n178\n1\n143\n1.0\n179\n1\n  8\n\n270\n1\n271\n1\n272\n1\n145\n1.0\n146\n1.0\n273\n1\n  9\n\n274\n1\n275\n1\n276\n1\n 42\n1.0\n 72\n1\n  3\n\n 73\n1\n 74\n1\n 75\n1\n 94\n63\n  0\nMLINESTYLE\n  5\n22\n102\n{ACAD_REACTORS\n330\n10\n102\n}\n330\n10\n100\nAcDbMlineStyle\n  2\nStandard\n 70\n0\n  3\n\n 62\n256\n 51\n90.0\n 52\n90.0\n 71\n2\n 49\n0.5\n 62\n256\n  6\nBYLAYER\n 49\n-0.5\n 62\n256\n  6\nBYLAYER\n  0\nMLEADERSTYLE\n  5\n2C\n102\n{ACAD_REACTORS\n330\nF\n102\n}\n330\nF\n100\nAcDbMLeaderStyle\n179\n2\n170\n2\n171\n1\n172\n0\n 90\n2\n 40\n0.0\n 41\n0.0\n173\n1\n 91\n-1056964608\n 92\n-2\n290\n1\n 42\n2.0\n291\n1\n 43\n8.0\n  3\nStandard\n 44\n4.0\n300\n\n342\n29\n174\n1\n175\n1\n176\n0\n178\n1\n 93\n-1056964608\n 45\n4.0\n292\n0\n297\n0\n 46\n4.0\n 94\n-1056964608\n 47\n1.0\n 49\n1.0\n140\n1.0\n294\n1\n141\n0.0\n177\n0\n142\n1.0\n295\n0\n296\n0\n143\n3.75\n271\n0\n272\n9\n273\n9\n  0\nDICTIONARY\n  5\n2D\n330\nA\n100\nAcDbDictionary\n280\n1\n281\n1\n  3\nCREATED_BY_EZDXF\n350\n2E\n  3\nWRITTEN_BY_EZDXF\n350\n33\n  0\nDICTIONARYVAR\n  5\n2E\n330\n2D\n100\nDictionaryVariables\n280\n0\n  1\n1.4.5 @ 2026-12-28T05:23:15.396044+00:00\n  0\nDICTIONARYVAR\n  5\n33\n330\n2D\n100\nDictionaryVariables\n280\n0\n  1\n1.4.5 @ 2026-12-28T05:23:15.397714+00:00\n  0\nENDSEC\n  0\nEOF\n";
+function bounds(lines,trace=[]){
+ let lo=[Infinity,Infinity,Infinity],hi=lo.map(x=>-x);
+ function add(p){for(let i=0;i<3;i++){lo[i]=Math.min(lo[i],p[i]);hi[i]=Math.max(hi[i],p[i])}}
+ trace.forEach(add);for(const l of lines){add(l.a);add(l.b)}
+ return {lo,hi,x:(lo[0]+hi[0])/2,y:(lo[1]+hi[1])/2,w:hi[0]-lo[0],h:hi[1]-lo[1]};
+}
+function writeDXF(lines,unit){
+ const {lo,hi,x,y,w,h}=bounds(lines);
+ let [head,tail]=template.split('@DATA@');
+ head=head.replace(/\{[0-9A-F-]{36}\}/gi,()=>'{'+Array.from(crypto.getRandomValues(new Uint8Array(16)),(b,i)=>{
+  if(i===6)b=(b&15)|64;
+  if(i===8)b=(b&63)|128;
+  return ([4,6,8,10].includes(i)?'-':'')+b.toString(16).padStart(2,'0');
+ }).join('').toUpperCase()+'}');
+ const hex=n=>n.toString(16).toUpperCase();
+ const substitutions={UNIT:unit,HANDLE:hex(256+lines.length),X:x,Y:y,HEIGHT:1.2*Math.max(h,w,0.001)};
+ for(let i=0;i<3;i++){substitutions['LOW'+i]=lo[i];substitutions['HIGH'+i]=hi[i]}
+ const replace=s=>s.replace(/@(\w+)@/g,(_,k)=>substitutions[k]).replaceAll('\n','\r\n');
+ const parts=[replace(head)];
+ for(let i=0;i<lines.length;i++){
+  const {a,b}=lines[i];
+  parts.push([0,'LINE',5,hex(256+i),330,'17',100,'AcDbEntity',8,'CROSS_SECTIONS',100,'AcDbLine',10,a[0],20,a[1],30,a[2],11,b[0],21,b[1],31,b[2],''].join('\r\n'));
+ }
+ parts.push(replace(tail));return new Blob(parts,{type:'application/dxf'});
+}
+let data,g,lines=[],base='',loading=0;
+const units=['drawing units','in','ft','mi','mm','cm','m','km','µin','mil','yd','Å','nm','µm','dm','dam','hm','Gm','au','ly','pc','US survey ft','US survey in','US survey yd','US survey mi'];
+const canvas=$('plan'),ctx=canvas.getContext('2d');
+let zoom=1,panX=0,panY=0,drag=null;
+function fit(){zoom=1;panX=panY=0;draw()}
+function draw(){
+ const W=canvas.clientWidth,H=canvas.clientHeight,dpr=window.devicePixelRatio||1;
+ canvas.width=W*dpr;canvas.height=H*dpr;ctx.scale(dpr,dpr);
+ if(!g)return;
+ const box=bounds(lines,g.trace),scale=zoom*Math.min((W-92)/(box.w||1e-12),(H-134)/(box.h||1e-12));
+ const X=x=>W/2+panX+(x-box.x)*scale,Y=y=>H/2+panY-(y-box.y)*scale;
+ if(!Number.isFinite(scale)||scale<=0)return;
+ const step=10**Math.floor(Math.log10(110/scale));
+ ctx.strokeStyle='#203c4b';ctx.lineWidth=1;ctx.beginPath();
+ let grid=step*scale;if(grid<32)grid*=5;if(!Number.isFinite(grid)||grid<1)return;
+ for(let i=(W/2+panX)%grid;i<W;i+=grid){ctx.moveTo(i,0);ctx.lineTo(i,H)}
+ for(let i=(H/2+panY)%grid;i<H;i+=grid){ctx.moveTo(0,i);ctx.lineTo(W,i)}
+ ctx.stroke();
+ const move=p=>ctx.moveTo(X(p[0]),Y(p[1])),to=p=>ctx.lineTo(X(p[0]),Y(p[1]));
+ ctx.strokeStyle='#55d7c5';ctx.lineWidth=1.6;ctx.beginPath();
+ for(let {a,b} of lines){move(a);to(b)}ctx.stroke();
+ ctx.beginPath();move(g.trace[0]);g.trace.forEach(to);ctx.strokeStyle='#ffbf5b';ctx.lineWidth=3;ctx.stroke();
+ let [x,y,z,t]=g.trace[0];ctx.save();ctx.translate(X(x),Y(y));ctx.rotate(-t);ctx.fillStyle='#ffbf5b';ctx.strokeStyle='#112b3a';ctx.lineWidth=1.4;
+ ctx.beginPath();ctx.moveTo(14,0);ctx.lineTo(-7,7);ctx.lineTo(-3,0);ctx.lineTo(-7,-7);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
+ ctx.fillStyle='#d8edf2';ctx.font='12px Segoe UI, sans-serif';ctx.fillText('N ↑',W-42,H-18);
+ ctx.fillRect(20,H-20,scale*step,2);ctx.fillText(Number(step.toPrecision(3))+' '+(units[data.unit]||'units'),20,H-27);
+}
+function magnify(f,x=0,y=0){
+ const next=Math.max(.5,Math.min(150,zoom*f));
+ panX=x+(panX-x)*next/zoom;panY=y+(panY-y)*next/zoom;zoom=next;draw();
+}
+$('plus').onclick=()=>magnify(1.4);$('minus').onclick=()=>magnify(1/1.4);$('fit').onclick=fit;
+canvas.onwheel=e=>{e.preventDefault();magnify(e.deltaY<0?1.2:1/1.2,e.offsetX-canvas.clientWidth/2,e.offsetY-canvas.clientHeight/2)};
+canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);drag=[e.clientX-panX,e.clientY-panY]};
+canvas.onpointermove=e=>{if(drag){panX=e.clientX-drag[0];panY=e.clientY-drag[1];draw()}};
+canvas.onlostpointercapture=()=>drag=null;
+new ResizeObserver(draw).observe(canvas);
+function clear(){
+ g=null;lines=[];$('save').disabled=true;
+ for(let id of ['count','length','last'])$(id).textContent='—';
+ $('status').textContent=$('caption').textContent='';fit();
+}
+function update(){
+ if(!data)return;
+ clear();
+ try{
+  const item=data.items[$('path').selectedIndex];
+  $('save').textContent=base?'Download DXF':'Download example DXF';
+  $('meta').textContent=item.v.length+' vertices • '+(item.closed?'Closed':'Open')+' • '+(item.three?'3D':'2D')+(data.skipped?' • '+data.skipped+' unsupported polylines skipped':'');
+  g=build(item,$('reverse').checked);
+  $('length').textContent=fmt(g.length);
+  const options={};for(let id of ['space','start','left','right','hor','vert'])options[id]=$(id).valueAsNumber;
+  lines=generate(g,options);
+  $('count').textContent=fmt(lines.length);$('last').textContent=fmt(lines.at(-1).ch);
+  const first=g.trace[0];
+  $('caption').textContent='Start arrow at  E '+fmt(first[0])+'   •   N '+fmt(first[1])+'   •   RL '+fmt(first[2])+'     |     Drag to pan, scroll to zoom.';
+  $('save').disabled=false;
+ }catch(e){$('status').textContent=e.message}
+ fit();
+}
+function load(result,name){
+ data=result;base=name.replace(/\.dxf$/i,'');
+ $('fileLabel').textContent=name||'Choose or drop a DXF file';
+ $('badge').textContent=name?'PLAN • XY':'EXAMPLE';
+ $('units').textContent=units[result.unit]||'drawing units';
+ $('reverse').checked=false;
+ $('path').replaceChildren(...result.items.map((item,i)=>new Option((i+1)+' · '+item.layer+' · '+item.v.length+' pts'+(item.handle?' · #'+item.handle:''),i)));
+ $('path').selectedIndex=0;update();
+}
+async function read(file){
+ if(!file)return;
+ let token=++loading;data=null;clear();$('path').replaceChildren();$('meta').textContent='';$('units').textContent='';$('badge').textContent='READING';$('fileLabel').textContent=file.name;
+ try{
+  check(file.size<=100*1024*1024,'Please export the centreline alone in a file under 100 MB.');
+  const text=await file.text();if(token!==loading)return;
+  load(parseDXF(text),file.name);
+ }catch(e){$('status').textContent=e.message;$('badge').textContent='NO PREVIEW';$('fileLabel').textContent='Choose another DXF file'}
+}
+$('file').onchange=e=>{read(e.target.files[0]);e.target.value=''};
+window.ondragover=e=>e.preventDefault();window.ondrop=e=>{e.preventDefault();read(e.dataTransfer.files[0])};
+$('path').onchange=update;$('reverse').onchange=update;
+document.querySelectorAll('input[type=number]').forEach(el=>el.oninput=update);
+$('save').onclick=()=>{
+ if(!lines.length)return;
+ const a=document.createElement('a');a.href=URL.createObjectURL(writeDXF(lines,data.unit));a.download=(base||'Example')+'_sections.dxf';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+};
+$('demo').onclick=()=>{
+ loading++;
+ const b=Math.tan(PI/16),d=80/Math.sqrt(2);
+ load({unit:6,items:[{layer:'Example ramp',three:false,closed:false,v:[[0,0,100,0],[50,0,100,b],[50+d,80-d,100,0],[100+d,130-d,100,-b],[100+2*d,210-2*d,100,0],[150+2*d,210-2*d,100,0]]}]},'');
+};
+$('demo').click();
+</script></html>
