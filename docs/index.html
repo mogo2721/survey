@@ -1,0 +1,817 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'">
+<title>Ramp Toe Lines</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#172e3c;--muted:#58707d;--line:#d7e0e4;--bg:#eff3f5;--a:#007e79;--b:#c55a1c;--blue:#2468bd;--mono:'Consolas','Liberation Mono',monospace}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 'Segoe UI',Arial,sans-serif;font-variant-numeric:tabular-nums}
+main,header>div{max-width:1580px;margin:auto;padding:0 3vw}
+header{background:#132c3b;color:white}
+header>div,.row,nav,.legend{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header>div{min-height:72px;padding-block:12px}
+h1{font-size:21px;font-weight:600;letter-spacing:-.5px;margin:0 6px 0 0}
+h2{font-size:16px;margin:0;letter-spacing:-.25px}
+p{margin:0}
+button,input,select{font:inherit;color:inherit;border:1px solid #c6d3da;border-radius:6px;background:white;min-height:35px;padding:6px 11px}
+button{font-size:13px;cursor:pointer;font-weight:600;white-space:nowrap}
+button:enabled:hover{background:#edf5f6;border-color:#819ca9}
+button:disabled{opacity:.45;cursor:default}
+button.primary{background:#08756e;border-color:#08756e;color:white}
+button.primary:hover:enabled{background:#055b57}
+header button{background:#264353;border-color:#4a6676}
+header button:enabled:hover{background:#345768}
+header button.primary{background:#81e2c9;color:#103a38;border-color:#81e2c9}
+header button.primary:enabled:hover{background:#99eed7}
+.grow{flex:1}
+.small,small{font-size:12px;color:var(--muted)}
+header small{color:#a9c4cd}
+#filename{font-size:17px;font-weight:600;overflow-wrap:anywhere}
+nav{margin:20px 0 16px}
+.card{border:1px solid var(--line);background:white;border-radius:10px;overflow:hidden;box-shadow:0 2px 3px #16313b05}
+.stats{display:grid;grid-template-columns:repeat(5,1fr);padding:16px 0;margin-bottom:16px}
+.stats div{border-left:1px solid var(--line);padding:0 20px}
+.stats div:first-child{border:0}
+.stats b{display:block;font-size:23px;letter-spacing:-.5px;font-weight:600}
+.stats span{color:var(--muted);font-size:13px}
+.layout{display:grid;grid-template-columns:minmax(0,1.18fr) minmax(460px,1fr);gap:16px}
+.bar,.foot{padding:14px 18px;border-bottom:1px solid var(--line)}
+.foot{border-top:1px solid var(--line);border-bottom:0}
+.legend{gap:15px;font-size:12px}
+.legend span:before{display:inline-block;vertical-align:middle;margin-right:6px;content:"";width:16px;height:3px;border-radius:2px;background:currentColor}
+#overlay{display:flex;align-items:center;gap:4px;cursor:pointer;color:#566b81}
+#overlay input{margin:0;min-height:0;accent-color:#41758a}
+.a{color:var(--a)}.b{color:var(--b)}
+.legend span.yellow:before{background:#e9b900}
+.legend span.flag:before{width:7px;height:7px;border-radius:50%;background:#bf7c16}
+#mapCard{display:flex;flex-direction:column}
+#mapBox{position:relative;flex:1;min-height:465px}
+canvas{width:100%;height:100%;display:block}
+#plan{position:absolute;inset:0;cursor:crosshair;touch-action:none}
+#mapButtons{position:absolute;right:12px;top:12px;display:flex;gap:4px}
+#mapButtons button{min-width:33px}
+#profileBox{height:224px;margin:4px 12px 0}
+#profile{cursor:crosshair;touch-action:none;user-select:none}
+#inspector .bar{gap:6px}
+#section{font-family:var(--mono);font-weight:bold;max-width:130px}
+#filter{font-size:12px;max-width:165px}
+#details{padding:12px 18px 0}
+#width{font-size:21px;margin-right:4px}
+#flags{margin:10px 0 0;padding:8px 10px;font-size:12px;color:#8b4905;background:#fff5df;border-radius:5px}
+#flags.good{background:#e5f6ef;color:#1b6352}
+table{border-collapse:collapse;width:100%;text-align:right;font-family:var(--mono);font-size:13px}
+th,td{padding:6px 4px;border-bottom:1px solid #edf1f4}
+th{font:12px 'Segoe UI',Arial,sans-serif;color:var(--muted)}
+td:first-child,th:first-child{text-align:left;font-weight:600}
+#edit{margin:12px 18px 16px;gap:6px}
+#edit button{padding:5px 9px;font-size:12px}
+button.active{background:#e0efff;border-color:#5284c5;color:#215eaa}
+#hint{min-height:18px;flex-basis:100%}
+footer{padding:15px 0 24px}
+dialog{border:1px solid #bdccd3;border-radius:12px;color:var(--ink);width:min(520px,94vw);padding:22px}
+dialog::backdrop{background:#071e2c80}
+#params{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0}
+#params label{display:grid;gap:4px;font-size:13px}
+#params input{min-width:0;width:100%}
+#notice{background:#fff0d6;color:#874500;padding:10px 14px;margin:12px 0;border-radius:6px;overflow-wrap:anywhere}
+#empty{margin:7vh auto;text-align:center;padding:64px 20px;max-width:680px}
+#empty h2{font-size:24px}
+#empty p{margin:12px auto 24px}
+[hidden]{display:none!important}
+@media(max-width:970px){.layout{grid-template-columns:100%}#mapBox{min-height:390px}.stats div{padding:0 10px}.stats b{font-size:19px}header small{display:none}}
+@media(max-width:600px){.stats{grid-template-columns:repeat(2,1fr);gap:12px}.stats div{border:0}.bar,.foot{padding:10px}.legend{gap:8px}header .grow,nav .grow{flex-basis:100%}#details{padding:10px 8px 0}table{font-size:11px}td,th{padding:4px 1px}#edit{margin:10px}#mapBox{min-height:330px}#profileBox{height:188px}.stats span{font-size:12px}}
+</style>
+</head>
+<body>
+<header><div>
+<svg width="38" height="38" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="9" fill="#254b59"/><path d="M7 7l8 25h13" fill="none" stroke="#79dfc7" stroke-width="3.5"/><path d="M16 7l7 17h11" fill="none" stroke="#ffab70" stroke-width="3.5"/><g fill="white"><circle cx="15" cy="32" r="2.4"/><circle cx="23" cy="24" r="2.4"/></g></svg>
+<h1>Ramp Toe Lines</h1><small>Offline workspace</small><div class="grow"></div>
+<button id="open">Open sections</button><button id="audit" disabled>Audit CSV</button><button id="dxf" disabled>Toe-line DXF</button><button id="sectionDXF" disabled title="Export all accepted toe-to-toe lines in 3D">Cross-section DXF</button><button class="primary" id="export" disabled>↓ &nbsp;Toe-line CSV</button>
+</div></header>
+<main>
+<input type="file" id="sectionsFile" accept=".csv,text/csv" hidden><input type="file" id="refFile" accept=".csv,text/csv" hidden>
+<div id="notice" role="status" hidden></div>
+<section id="empty" class="card"><h2 id="welcome">Open a cross-section CSV</h2><p class="small">Use one ramp per file with ID, vertex number and X, Y, Z coordinates in metres.</p><button id="browse" class="primary">Choose CSV</button></section>
+<div id="workspace" hidden>
+<nav><div class="grow"><div id="filename"></div><div id="sourceInfo" class="small"></div></div>
+<button id="compare">Add reference</button><button id="clearRef" hidden>Remove reference</button><button id="settings">Detection settings</button></nav>
+<section class="card stats">
+<div><span>Sections used</span><b id="count"></b></div><div><span>Toe vertices</span><b id="npts"></b></div>
+<div><span>Median 3D width</span><b id="median"></b></div><div><span id="refTitle">Height warnings</span><b id="refStat"></b></div><div><span>Sections to review</span><b id="review" style="color:#a45a10"></b></div>
+</section>
+<div class="layout">
+<section class="card" id="mapCard">
+<div class="bar row"><h2 class="grow">Ramp plan</h2><div class="legend"><span class="a">ToeA</span><span class="b">ToeB</span><span class="flag">Review</span><label id="overlay"><input id="showRef" type="checkbox">Reference</label></div></div>
+<div class="legend small" style="padding:9px 18px;border-bottom:1px solid var(--line)">3D width <span style="color:#b62828">Below 20 m</span><span class="yellow">20–21 m</span><span style="color:#187a37">Above 21 m</span></div>
+<div id="mapBox"><canvas id="plan" aria-label="Plan view of the toe lines"></canvas>
+<div id="mapButtons"><button id="zoomIn" title="Zoom in">+</button><button id="zoomOut" title="Zoom out">−</button><button id="fit">Fit</button><button id="locate">Locate</button></div></div>
+<div class="foot row small"><span class="grow">Click a section to inspect · Scroll to zoom · Drag to pan</span><span id="hover"></span></div>
+</section>
+<section class="card" id="inspector">
+<div class="bar row"><h2 class="grow">Section</h2>
+<select id="filter" aria-label="Filter sections"></select><button id="prev" aria-label="Previous section">‹</button><select id="section" aria-label="Section ID"></select><button id="next" aria-label="Next section">›</button></div>
+<div id="details">
+<div class="row"><strong id="width"></strong><span class="small grow">3D width</span><span class="small" id="delta"></span></div>
+<div id="flags"></div>
+</div>
+<div id="profileBox"><canvas id="profile" aria-label="Elevation profile with draggable ToeA and ToeB points" aria-describedby="hint"></canvas></div>
+<div style="margin:0 12px;overflow:auto"><table><thead><tr><th>Toe</th><th>X</th><th>Y</th><th>Z</th><th title="3D distance to the same reference line, in metres">Ref. Δ</th></tr></thead><tbody id="coords"></tbody></table></div>
+<div class="row" id="edit"><button id="pickA" class="a">Set ToeA</button><button id="pickB" class="b">Set ToeB</button><button id="swap">Swap sides</button><button id="reset">Reset picks</button><button id="exclude">Exclude</button><span id="hint" class="small"></span></div>
+</section>
+</div>
+<footer class="small" id="notes"></footer>
+</div>
+</main>
+<dialog id="config"><form id="form">
+<div class="row"><h2 class="grow">Detection settings</h2><button type="button" id="cancel">Close</button></div>
+<p class="small" style="margin:12px 0">Presets fill the fields below. Applying settings recalculates all sections and clears manual edits and exclusions.</p>
+<div class="row"><button type="button" id="original">Width tool defaults</button><button type="button" id="trial">X ramp trial</button></div>
+<div id="params"></div>
+<div class="row"><span class="small grow">ToeA runs from high to low ID. ToeB runs from low to high.</span><button class="primary" type="submit">Apply settings</button></div>
+</form></dialog>
+<script>
+'use strict';
+// RampWidthTool's resampling and candidate rules, ported from ramp_core.py.
+const defaults = {angle:6, minWidth:8, interruptions:0, maxGap:3, height:1, step:0.3, noise:0.6, noiseZ:0.1};
+const header = ['ID','*Vertex Number','*X-Coordinate','*Y-Coordinate','*Z-Coordinate'];
+const distance = (a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
+const xy = (a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+const diff = (a,b)=>a.map((v,i)=>v-b[i]);
+const cross = (a,b)=>a[0]*b[1]-a[1]*b[0];
+const dot = (a,b)=>a.reduce((s,v,i)=>s+v*b[i],0);
+const mid = (a,b)=>a.map((v,i)=>(v+b[i])*0.5);
+function median(values) {
+  const v=values.slice().sort((a,b)=>a-b);
+  return v.length ? (v[Math.floor(v.length/2)]+v[Math.floor((v.length-1)/2)])/2 : 0;
+}
+function roundEven(n) { // Python round() resolves half-integers to even
+  return n%1===0.5 ? 2*Math.round((n-0.5)/2) : Math.round(n);
+}
+function fields(line) {
+  if (!line.includes('"')) return line.split(',');
+  const row=[]; let field='', quote=false;
+  for(let i=0;i<line.length;i++){
+    const c=line[i];
+    if(c==='"'){
+      if(quote && line[i+1]==='"'){field+='"';i++;}
+      else quote=!quote;
+    } else if(c===','&&!quote){row.push(field);field='';}
+    else field+=c;
+  }
+  if(quote) throw Error('Unclosed CSV quote. Each vertex must be on one line.');
+  return [...row,field];
+}
+// Some CAD exports restart numbering for each fragment of the same ID.
+// Only reconnect fragments with a unique matching 3D endpoint within 1 cm.
+function assemble(id,rows){
+  const ordered=rows.slice().sort((a,b)=>a.n-b.n);
+  if(!ordered.some((r,i)=>i&&r.n===ordered[i-1].n))return {pts:ordered.map(r=>r.xyz)};
+  const parts=[];
+  for(const [i,r] of rows.entries()){
+    if(!i||r.n<=rows[i-1].n)parts.push([]);
+    parts.at(-1).push(r.xyz);
+  }
+  const fail=()=>{throw Error('Repeated numbering in '+id+'. Check that its pieces are ordered and meet within 0.01 m, or assign distinct IDs.');};
+  if(parts.some(a=>a.length<2)||parts.length>1000)fail();
+  parts.sort((a,b)=>b.length-a.length);
+  let pts=parts.shift();
+  while(parts.length){
+    const hits=[[],[]];
+    parts.forEach((part,k)=>{
+      for(const end of [0,1])for(const side of [0,1]){
+        if(distance(pts.at(-end),part.at(-side))<=0.01)hits[end].push({k,side});
+      }
+    });
+    if(hits.some(h=>h.length>1)||(!hits[0].length&&!hits[1].length))fail();
+    const end=hits[0].length?0:1, {k,side}=hits[end][0];
+    const [part]=parts.splice(k,1);
+    if(side===end)part.reverse();
+    pts=end?pts.concat(part):part.concat(pts);
+  }
+  return {pts,stitched:true};
+}
+function readCSV(text){
+  const lines=text.trim().split(/\r\n?|\n/);
+  const cols=fields(lines[0]).map(s=>s.toLowerCase().replace(/[\s*_-]/g,''));
+  function find(...names){
+    const i=cols.findIndex(s=>names.includes(s));
+    if(i<0) throw Error('Expected columns '+header.join(', ')+'.');
+    return i;
+  }
+  const idCol=find('id','crosssectionid'), indices=[find('vertexnumber','vertexno','vertex'),
+    find('xcoordinate','x'),find('ycoordinate','y'),find('zcoordinate','z')];
+  const groups=new Map();
+  for(let i=1;i<lines.length;i++){
+    if(!lines[i].trim())continue;
+    const values=fields(lines[i]), id=values[idCol]?.trim();
+    if(!id) throw Error('Missing ID on row '+(i+1)+'.');
+    const [n,...xyz]=indices.map(k=>values[k]?.trim()?Number(values[k]):NaN);
+    if(![n,...xyz].every(Number.isFinite))throw Error('Missing or invalid number on row '+(i+1)+' ('+id+').');
+    if(!groups.has(id))groups.set(id,[]);
+    groups.get(id).push({n,xyz});
+  }
+  if(groups.size<2)throw Error('At least two distinct IDs are required.');
+  const sort=new Intl.Collator('en',{numeric:true});
+  return Array.from(groups,([id,rows])=>{
+    const {pts,stitched}=assemble(id,rows);
+    return {id,pts,stitched,center:mid(pts[0],pts.at(-1))};
+  }).sort((a,b)=>sort.compare(a.id,b.id));
+}
+function profile(section,p){
+  const raw=[],chain=[];
+  for(const v of section.pts){
+    const length=raw.length?xy(raw.at(-1),v):0;
+    if(raw.length && length<1e-4)continue;
+    chain.push((chain.at(-1)||0)+length);raw.push(v);
+  }
+  if(raw.length<3)return {samples:raw,chain,status:'TOO_FEW_POINTS'};
+  const length=chain.at(-1), n=Math.max(1,roundEven(length/p.step));
+  if(!Number.isFinite(n)||n>1000000)throw Error(section.id+' is too long for the sample step. Check coordinates and units.');
+  const samples=[],s=[],step=length/n;
+  for(let i=0,j=1;i<=n;i++){
+    const d=i===n?length:i*step;
+    while(j<chain.length-1 && chain[j]<d)j++;
+    s.push(d);
+    const a=raw[j-1], b=raw[j];
+    samples.push(d===chain[j]?b:a.map((v,k)=>v+((b[k]-v)/(chain[j]-chain[j-1]))*(d-chain[j-1])));
+  }
+  const dz=(i,j)=>Math.abs(samples[i][2]-samples[j][2]);
+  const flat=Array.from({length:n},(_,i)=>Math.atan2(dz(i,i+1),Math.max(1e-9,s[i+1]-s[i]))*180/Math.PI<=p.angle);
+  const noise=p.noise>0?Math.max(1,roundEven(p.noise/p.step)):0;
+  for(let i=0;i<n;){
+    if(flat[i]){i++;continue;}
+    let j=i+1;
+    while(j<n&&!flat[j])j++;
+    if(i>0&&j<n&&j-i<=noise&&dz(i,j)<=p.noiseZ)flat.fill(true,i,j);
+    i=j;
+  }
+  const runs=[];
+  for(let i=0;i<n;){
+    if(!flat[i]){i++;continue;}
+    let j=i+1;
+    while(j<n&&flat[j])j++;
+    runs.push([i,j]);i=j;
+  }
+  const maxGap=Math.max(1,Math.ceil(p.maxGap/p.step));
+  let passing=null, fallback=null;
+  for(let i=0;i<runs.length;i++){
+    for(let j=i;j<runs.length&&j-i<=p.interruptions;j++){
+      if(j>i&&runs[j][0]-runs[j-1][1]>maxGap)break;
+      const lo=runs[i][0],hi=runs[j][1],w=s[hi]-s[lo];
+      if(w<p.minWidth)continue;
+      const h=dz(lo,hi), c={lo,hi,w,h,gaps:j-i};
+      if(h<=p.height && (!passing||w>passing.w)) passing=c;
+      if(!fallback||h<fallback.h||(h===fallback.h&&w>fallback.w))fallback=c;
+    }
+  }
+  return {samples,chain:s,auto:passing||fallback,status:passing?'OK':fallback?'OK_HEIGHT_WARNING':'NO_CANDIDATE'};
+}
+// The section normal is signed against the adjacent directions of travel.
+// Normalize the two directions separately so long switchback gaps don't dominate.
+function orient(sections,i){
+  const c=sections[i].center, pts=sections[i].pts;
+  const vec=diff(pts.at(-1),pts[0]),len=Math.hypot(...vec.slice(0,2));
+  const votes=[];
+  for(const j of [i-1,i+1]){
+    if(!sections[j])continue;
+    const other=sections[j].center,d=xy(other,c);
+    if(d&&len)votes.push((j-i)*cross(diff(other,c),vec)/(d*len));
+  }
+  const score=votes.reduce((x,y)=>x+y,0)/(votes.length||1);
+  const best=votes.sort((a,b)=>Math.abs(b)-Math.abs(a))[0]||0;
+  return {flip:(Math.abs(score)<0.15?best:score)>0,ambiguous:Math.abs(score)<0.35};
+}
+function detect(sections,p=defaults){
+  for(const key of Object.keys(defaults)){
+    if(!Number.isFinite(p[key])||p[key]<0)throw Error('Invalid setting '+key);
+  }
+  if(!p.step||!p.minWidth||p.angle>=90||!Number.isInteger(p.interruptions)) throw Error('Check the sample step, minimum width, angle and interruption count.');
+  return sections.map((s,i)=>({...s,...profile(s,p),...orient(sections,i)}));
+}
+// Bounding volume hierarchy for exact nearest point on a 3D reference line.
+function referenceIndex(pts){
+  if(pts.length<2)throw Error('Each reference line needs at least two vertices.');
+  function build(l,r){
+    const min=pts[l].slice(), max=min.slice();
+    for(let i=l+1;i<=r;i++)for(let k=0;k<3;k++){
+      min[k]=Math.min(min[k],pts[i][k]);max[k]=Math.max(max[k],pts[i][k]);
+    }
+    const m=(l+r)>>1;
+    return {min,max,l,r,children:r-l>16?[build(l,m),build(m,r)]:null};
+  }
+  const root=build(0,pts.length-1);
+  return pt=>{
+    let best=Infinity;
+    const bound=node=>pt.reduce((s,v,k)=>s+Math.max(0,node.min[k]-v,v-node.max[k])**2,0);
+    function visit(node){
+      if(node.children){
+        const [a,b]=node.children,da=bound(a),db=bound(b);
+        if(da<db){if(da<best)visit(a);if(db<best)visit(b);}
+        else {if(db<best)visit(b);if(da<best)visit(a);}
+      }else for(let i=node.l;i<node.r;i++){
+        const v=diff(pts[i+1],pts[i]),w=diff(pt,pts[i]);
+        const t=Math.max(0,Math.min(1,dot(v,w)/(dot(v,v)||1)));
+        const delta=w.map((x,j)=>x-t*v[j]);
+        best=Math.min(best,dot(delta,delta));
+      }
+    }
+    visit(root);return Math.sqrt(best);
+  };
+}
+function reference(csv){
+  const lines=readCSV(csv);
+  return ['ToeA','ToeB'].map(name=>{
+    const line=lines.find(s=>s.id.toLowerCase()===name.toLowerCase());
+    if(!line)throw Error('The reference CSV needs both ToeA and ToeB IDs.');
+    const measure=referenceIndex(line.pts);
+    measure.points=line.pts;
+    return measure;
+  });
+}
+function join(rows,p,ref=null){
+  const valid=[];
+  for(const [index,r] of rows.entries()){
+    r.index=index;
+    r.flags=[];r.a=r.b=r.width=r.delta=r.va=r.vb=r.da=r.db=r.link=null;
+    if(r.stitched)r.flags.push('Joined pieces');
+    if(r.ambiguous)r.flags.push('Check side');
+    if(r.excluded){r.flags.push('Excluded');continue;}
+    if(!r.auto&&!r.manual){r.flags.push(r.status==='NO_CANDIDATE'?'No road':'Too few points');continue;}
+    let pair=r.manual||[r.auto.lo,r.auto.hi];
+    if(r.flip)pair=[pair[1],pair[0]];
+    r.ai=pair[0];r.bi=pair[1];r.a=r.samples[r.ai];r.b=r.samples[r.bi];
+    r.width=distance(r.a,r.b);r.delta=Math.abs(r.a[2]-r.b[2]);
+    if(r.delta>p.height)r.flags.push('Height');
+    if(r.width<p.minWidth)r.flags.push('Narrow');
+    if(ref){
+      r.da=ref[0](r.a);r.db=ref[1](r.b);
+      if(Math.max(r.da,r.db)>2)r.flags.push('Reference >2 m');
+    }
+    const prev=valid.at(-1);
+    if(prev)r.link=Math.max(distance(prev.a,r.a),distance(prev.b,r.b));
+    valid.push(r);
+  }
+  const typical=median(valid.slice(1).map(r=>r.link));
+  for(const [i,r] of valid.entries()){
+    r.va=valid.length-i;r.vb=i+1;
+    if(i===0)continue;
+    const prev=valid[i-1];
+    if(r.link>2.5*typical)r.flags.push('Long link');
+    if(Math.abs(prev.width-r.width)>5)r.flags.push('Width change');
+    if(r.index!==prev.index+1)r.flags.push('Skipped section');
+    const n=s=>s.id.match(/^(.*?)(\d+)$/),a=n(prev),b=n(r);
+    if(a&&b&&a[1]===b[1]&&Number(b[2])-Number(a[2])>1)r.flags.push('ID gap');
+  }
+  markCrossings(valid);
+  return valid;
+}
+// Sweep along X. Flag proper plan intersections, even if levels differ.
+function markCrossings(valid){
+  const segments=[];
+  for(let i=1;i<valid.length;i++)for(const side of ['a','b']){
+    const a=valid[i-1][side],b=valid[i][side];
+    segments.push({a,b,i,side,min:Math.min(a[0],b[0]),max:Math.max(a[0],b[0]),
+      bottom:Math.min(a[1],b[1]),top:Math.max(a[1],b[1])});
+  }
+  segments.sort((a,b)=>a.min-b.min);
+  const opposite=(s,t)=>cross(diff(s.b,s.a),diff(t.a,s.a))*cross(diff(s.b,s.a),diff(t.b,s.a))<0;
+  for(let k=0;k<segments.length;k++){
+    const s=segments[k];
+    for(let j=k+1;j<segments.length && segments[j].min<=s.max;j++){
+      const t=segments[j];
+      if(s.top<t.bottom||t.top<s.bottom||(s.side===t.side&&Math.abs(s.i-t.i)<=1))continue;
+      if(opposite(s,t)&&opposite(t,s)){
+        for(const i of [s.i,t.i]){
+          if(!valid[i].flags.includes('Plan crossing'))valid[i].flags.push('Plan crossing');
+        }
+      }
+    }
+  }
+}
+function csv(rows){
+  return rows.map(row=>row.map(x=>{
+    const s=String(x??'');
+    return /[,"\r\n]/.test(s)?'"'+s.replaceAll('"','""')+'"':s;
+  }).join(',')).join('\r\n')+'\r\n';
+}
+function linesFor(valid){
+  if(valid.length<2)throw Error('At least two accepted sections are required for a polyline.');
+  return [['ToeA',valid.slice().reverse().map(r=>r.a)],['ToeB',valid.map(r=>r.b)]];
+}
+function toeCSV(valid){
+  return csv([header,...linesFor(valid).flatMap(([name,line])=>line.map((pt,i)=>[name,i+1,...pt]))]);
+}
+function auditCSV(rows){
+  const f=x=>x==null?'':x.toFixed(4);
+  return csv([['Cross_Section_ID','Detection','Selection','Review','Start_is','ToeA_Vertex','ToeB_Vertex',
+    'Width_3D_m','Height_Diff_m','Max_Link_From_Previous_m','ToeA_X','ToeA_Y','ToeA_Z','ToeB_X','ToeB_Y','ToeB_Z',
+    'ToeA_Reference_Distance_3D_m','ToeB_Reference_Distance_3D_m'],
+    ...rows.map(r=>[r.id,r.status,r.excluded?'Excluded':r.manual?'Manual':r.a?'Auto':'Skipped',r.flags.join(' | '),
+      r.flip?'ToeB':'ToeA',r.va,r.vb,f(r.width),f(r.delta),f(r.link),...(r.a||Array(3)),...(r.b||Array(3)),f(r.da),f(r.db)])]);
+}
+function dxfDocument(layers,writeEntities){
+  const out=[], add=(...v)=>out.push(...v);
+  add(0,'SECTION',2,'HEADER',9,'$ACADVER',1,'AC1009',0,'ENDSEC',0,'SECTION',2,'TABLES',0,'TABLE',2,'LAYER',70,layers.length+1);
+  for(const [name,color] of [['0',7],...layers])add(0,'LAYER',2,name,70,0,62,color,6,'CONTINUOUS');
+  add(0,'ENDTAB',0,'TABLE',2,'APPID',70,1,0,'APPID',2,'RAMPWIDTHTOOL',70,0,0,'ENDTAB',0,'ENDSEC',0,'SECTION',2,'ENTITIES');
+  writeEntities(add);
+  add(0,'ENDSEC',0,'EOF');
+  return out.join('\r\n')+'\r\n';
+}
+function dxf(valid){
+  return dxfDocument([['ToeA',1],['ToeB',5]],add=>{
+    for(const [name,points] of linesFor(valid)){
+      add(0,'POLYLINE',8,name,66,1,10,0,20,0,30,0,70,8,1001,'RAMPWIDTHTOOL',1000,name);
+      for(const [x,y,z] of points)add(0,'VERTEX',8,name,10,x,20,y,30,z,70,32);
+      add(0,'SEQEND',8,name);
+    }
+  });
+}
+const sectionLayers=[['CS_BELOW_20M',1],['CS_20_TO_21M',2],['CS_ABOVE_21M',3]];
+function widthBand(width){return width<20?0:width>21?2:1;}
+function sectionDXF(valid){
+  if(!valid.length)throw Error('No accepted cross sections.');
+  return dxfDocument(sectionLayers,add=>{
+    for(const {id,a,b} of valid){
+      const length=distance(a,b);
+      const [layer,colour]=sectionLayers[widthBand(length)];
+      add(0,'LINE',8,layer,62,colour,10,a[0],20,a[1],30,a[2],11,b[0],21,b[1],31,b[2],
+          1001,'RAMPWIDTHTOOL',1000,id,1040,length);
+    }
+  });
+}
+if(typeof module!=='undefined')module.exports={defaults,readCSV,detect,reference,join,toeCSV,auditCSV,dxf,sectionDXF,median};
+
+</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), on=(id,fun)=>$(id).onclick=fun;
+const trial={...defaults,angle:12,interruptions:1};
+const labels={angle:'Flat angle (°)',minWidth:'Minimum width (m)',interruptions:'Allowed interruptions',maxGap:'Max interruption (m)',height:'Max height difference (m)',step:'Sample step (m)',noise:'Noise gap length (m)',noiseZ:'Noise height change (m)'};
+let sections,rows=[],valid=[],current,params,ref=null,refName='',filename='',filter='',selection=[],editing='',pending=null;
+const A='#007e79',B='#c55a1c',blue='#2468bd',ink='#203b4c',muted='#617985',amber='#bd750b';
+const view={x:0,y:0,scale:1}, fmt=(n,k=2)=>n==null?'–':n.toFixed(k), put=(id,text)=>$(id).textContent=text;
+function notice(msg=''){$('notice').hidden=!msg;put('notice',msg);}
+function edited(){return rows.some(r=>r.manual||r.excluded||r.flip!==r.initialFlip);}
+function clearOK(){return !edited()||confirm('Discard manual picks, swaps and exclusions? Export your results first if you need them.');}
+function install(data,name,p,refData=null,refFile=''){
+  const input=readCSV(data),next=detect(input,p),comparison=refData?reference(refData):null;
+  sections=input;filename=name;ref=comparison;refName=refFile;$('showRef').checked=false;show(next,p);
+}
+function show(next,p){
+  rows=next;params={...p};current=rows[0];filter='';editing='';pending=null;
+  for(const r of rows)r.initialFlip=r.flip;
+  $('empty').hidden=true;$('workspace').hidden=false;
+  notice();refresh();fit();
+}
+const widthFilter='3D width < 21 m';
+const below21=r=>Number.isFinite(r.width)&&r.width<21;
+function refresh(){
+  valid=join(rows,params,ref);
+  const flagged=rows.filter(r=>r.flags.length);
+  put('filename',filename);
+  const preset=[defaults,trial].findIndex(p=>Object.keys(p).every(k=>p[k]===params[k]));
+  put('sourceInfo',(['Width tool defaults','X ramp trial'][preset]||'Custom')+' · '+params.angle+'° · '+params.interruptions+' interruption'+(params.interruptions===1?'':'s')+(ref?' · Reference '+refName:''));
+  put('compare',ref?'Change reference':'Add reference');$('clearRef').hidden=!ref;$('overlay').hidden=!ref;
+  put('count',valid.length+' / '+rows.length);put('npts',valid.length*2);
+  put('median',valid.length?fmt(median(valid.map(r=>r.width)))+' m':'–');
+  put('review',flagged.length);
+  put('refTitle',ref?'Median offset to ref.':'Height warnings');
+  put('refStat',ref?(valid.length?fmt(median(valid.flatMap(r=>[r.da,r.db])))+' m':'–'):valid.filter(r=>r.delta>params.height).length);
+  const filters=[['','All sections',rows.length],['*','All flags',flagged.length],
+    [widthFilter,widthFilter,valid.filter(below21).length]];
+  for(const flag of [...new Set(rows.flatMap(r=>r.flags))].sort()){
+    filters.push([flag,flag,rows.filter(r=>r.flags.includes(flag)).length]);
+  }
+  if(!filters.some(([val,,n])=>val===filter&&n))filter='';
+  $('filter').replaceChildren(...filters.map(([val,name,n])=>{
+    const option=new Option(name+' ('+n+')',val);
+    option.disabled=n===0;
+    return option;
+  }));
+  if(!matches(current)){
+    if(filter===widthFilter)current=valid.find(r=>r.index>current.index&&below21(r))||valid.find(below21);
+    else filter='';
+  }
+  setFilter();
+  $('sectionDXF').disabled=!valid.length;
+  $('audit').disabled=false;$('export').disabled=$('dxf').disabled=valid.length<2;
+  const warnings=[];
+  if(valid.length<2)warnings.push('Two accepted sections are required to export toe lines.');
+  if(rows.some(r=>r.flags.includes('Plan crossing')))warnings.push('Plan crossings detected. Use the Plan crossing filter to inspect them before export.');
+  if(valid.length<rows.length)warnings.push('Skipped or excluded sections are bridged by straight links.');
+  const far=valid.filter(r=>Math.max(r.da,r.db)>2).length;
+  put('notes',warnings.join(' ')+' '+(ref?far+' sections have a toe over 2 m from its 3D reference line. Reference data is used only for comparison. ':'')+'Check long links and bends before CAD use. ToeA follows decreasing IDs and ToeB follows increasing IDs. Coordinates and distances are in metres.');
+}
+function matches(r){
+  if(filter===widthFilter)return below21(r);
+  return !filter||(filter==='*'?r.flags.length:r.flags.includes(filter));
+}
+function setFilter(){
+  selection=rows.filter(matches);
+  if(!selection.length){filter='';selection=rows;}
+  $('filter').value=filter;
+  $('section').replaceChildren(...selection.map(r=>new Option(r.id,r.index)));
+  select(matches(current)?current:selection[0]);
+}
+function select(r){
+  if(toeDrag)endToeDrag(false);
+  current=r;editing='';pending=null;
+  chart.style.cursor='';
+  if(!matches(r)){filter='';setFilter();return;}
+  $('section').value=r.index;
+  $('prev').disabled=selection.indexOf(r)<=0;$('next').disabled=selection.indexOf(r)>=selection.length-1;
+  measurements(r);
+  put('flags',r.flags.length?r.flags.join('  ·  '):'No review flags');
+  $('flags').className=r.flags.length?'':'good';
+  put('exclude',r.excluded?'Include':'Exclude');
+  $('pickA').disabled=$('pickB').disabled=r.samples.length<2||r.excluded;
+  $('swap').disabled=!r.a;$('reset').disabled=!r.manual&&!r.excluded&&r.flip===r.initialFlip;
+  updateHint();
+  const [x,y]=pixel(position(r)),canvas=$('plan');
+  if(x<0||y<0||x>canvas.clientWidth||y>canvas.clientHeight)center();
+  drawPlan();drawProfile();
+}
+function measurements(r){
+  put('width',r.width==null?'–':fmt(r.width)+' m');
+  put('delta','ΔZ '+fmt(r.delta)+' m'+(r.manual?' · Manual':'')+(r.flip!==r.initialFlip?' · Swapped':''));
+  $('coords').replaceChildren();
+  for(const k of ['a','b']){
+    const tr=$('coords').insertRow();
+    for(const s of ['Toe'+k.toUpperCase(),...[0,1,2].map(i=>fmt(r[k]?.[i],3)),fmt(r['d'+k])])tr.insertCell().textContent=s;
+    tr.cells[0].className=k;
+  }
+}
+function updateHint(){
+  for(const k of ['A','B'])$('pick'+k).classList.toggle('active',editing===k);
+  put('hint',editing?'Click the profile to set Toe'+editing+'. Press Esc to cancel.':
+    current.a?'Drag either toe along the profile, or use Set ToeA / Set ToeB.':
+    current.excluded?'Include this section to edit its toes.':'Choose a toe, then click the profile to place both points.');
+}
+$('filter').onchange=e=>{filter=e.target.value;setFilter();};
+$('section').onchange=e=>select(rows[+e.target.value]);
+on('prev',()=>select(selection[selection.indexOf(current)-1]));
+on('next',()=>select(selection[selection.indexOf(current)+1]));
+on('swap',()=>{current.flip=!current.flip;refresh();});
+on('exclude',()=>{current.excluded=!current.excluded;refresh();});
+on('reset',()=>{current.manual=null;current.flip=current.initialFlip;current.excluded=false;refresh();});
+for(const k of ['A','B'])on('pick'+k,()=>{pending=null;editing=editing===k?'':k;updateHint();drawProfile();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&current){endToeDrag(false);editing='';pending=null;updateHint();drawProfile();}});
+function canvasContext(id){
+  const canvas=$(id),w=canvas.clientWidth,h=canvas.clientHeight,dpr=window.devicePixelRatio||1;
+  canvas.width=w*dpr;canvas.height=h*dpr;
+  const c=canvas.getContext('2d');c.scale(dpr,dpr);c.font='11px Segoe UI, Arial';c.lineJoin='round';c.lineCap='round';
+  return {c,w,h};
+}
+function stroke(c,pts,color,width=1){
+  c.beginPath();for(const [i,v] of pts.entries())i?c.lineTo(...v):c.moveTo(...v);
+  c.lineWidth=width;c.strokeStyle=color;c.stroke();
+}
+function circle(c,x,y,r,color,border=false){
+  c.beginPath();c.arc(x,y,r,0,2*Math.PI);c.fillStyle=color;c.fill();
+  if(border){c.strokeStyle='white';c.lineWidth=1.5;c.stroke();}
+}
+function label(c,text,x,y,color=muted,align='left'){
+  c.textAlign=align;c.fillStyle=color;c.fillText(text,x,y);
+}
+function tick(v){
+  const u=10**Math.floor(Math.log10(v||1));return [1,2,5,10].find(n=>n*u>=v)*u;
+}
+const position=r=>r.a?mid(r.a,r.b):r.center;
+function pixel(p){return [$( 'plan').clientWidth/2+(p[0]-view.x)*view.scale,$('plan').clientHeight/2-(p[1]-view.y)*view.scale];}
+function fit(){
+  const pts=rows.flatMap(r=>r.a?[r.a,r.b]:[r.center]);
+  const bounds=[0,1].map(k=>pts.reduce(([a,b],p)=>[Math.min(a,p[k]),Math.max(b,p[k])],[Infinity,-Infinity]));
+  [view.x,view.y]=bounds.map(([a,b])=>(a+b)/2);
+  const canvas=$('plan');
+  view.scale=Math.max(1e-6,Math.min(...bounds.map(([a,b],k)=>((k?canvas.clientHeight:canvas.clientWidth)-108)/Math.max(1,b-a))));
+  drawPlan();
+}
+function center(){[view.x,view.y]=position(current);}
+function zoom(f,x=$('plan').clientWidth/2,y=$('plan').clientHeight/2){
+  const old=view.scale;view.scale=Math.min(1000,Math.max(1e-6,old*f));
+  view.x+=(x-$('plan').clientWidth/2)*(1/old-1/view.scale);view.y-=(y-$('plan').clientHeight/2)*(1/old-1/view.scale);drawPlan();
+}
+on('fit',fit);on('locate',()=>{center();view.scale=Math.min($('plan').clientWidth,$('plan').clientHeight)/125;drawPlan();});
+on('zoomIn',()=>zoom(1.6));on('zoomOut',()=>zoom(1/1.6));
+$('showRef').onchange=drawPlan;
+function drawPlan(){
+  if(!current)return;
+  const {c,w,h}=canvasContext('plan'),step=tick(60/view.scale),spacing=step*view.scale;
+  c.fillStyle='#f8fbfb';c.fillRect(0,0,w,h);
+  const origin=pixel([0,0]);
+  for(let x=origin[0]%spacing;x<w;x+=spacing)stroke(c,[[x,0],[x,h]],'#e3ebee');
+  for(let y=origin[1]%spacing;y<h;y+=spacing)stroke(c,[[0,y],[w,y]],'#e3ebee');
+  if(ref&&$('showRef').checked){
+    c.setLineDash([5,4]);
+    for(const line of ref){
+      const pts=[];let prev;
+      for(const v of line.points){
+        const q=[w/2+(v[0]-view.x)*view.scale,h/2-(v[1]-view.y)*view.scale];
+        if(!prev||xy(q,prev)>1){pts.push(q);prev=q;}
+      }
+      stroke(c,pts,'#66798d',2.3);
+    }
+    c.setLineDash([]);
+  }
+  const active=toeDrag?.preview||current;
+  const displayed=toeDrag?valid.map(r=>r===current?active:r):valid;
+  const colours=['#d33232','#e9b900','#219345'];
+  for(const r of displayed)stroke(c,[pixel(r.a),pixel(r.b)],colours[widthBand(r.width)],1.3);
+  for(const [k,col] of [['a',A],['b',B]]){
+    stroke(c,displayed.map(r=>pixel(r[k])),col,2);
+    if(view.scale>1.3)for(const r of displayed)circle(c,...pixel(r[k]),2.8,col);
+  }
+  for(const r of rows)if(r.flags.length)circle(c,...pixel(position(r===current?active:r)),view.scale>1?3.4:2.1,amber);
+  const [x,y]=pixel(position(active));
+  if(active.a)stroke(c,[pixel(active.a),pixel(active.b)],blue,3);
+  circle(c,x,y,5,blue,true);
+  const t=current.id,tw=c.measureText(t).width+16;
+  const left=x+tw+12>w?x-12-tw:x+12,top=y<30?y+7:y-27;
+  c.fillStyle=ink;c.beginPath();c.roundRect(left,top,tw,22,4);c.fill();label(c,t,left+8,top+15,'white');
+  c.fillStyle=ink;c.beginPath();c.moveTo(26,31);c.lineTo(20,46);c.lineTo(26,42);c.lineTo(32,46);c.fill();
+  label(c,'N',26,24,ink,'center');
+  stroke(c,[[18,h-22],[18,h-17],[18+spacing,h-17],[18+spacing,h-22]],ink,1.5);
+  label(c,Number(step.toPrecision(6))+' m',18,h-27,ink);
+}
+let drag;
+const map=$('plan');
+map.addEventListener('wheel',e=>{e.preventDefault();zoom(e.deltaY<0?1.22:1/1.22,e.offsetX,e.offsetY);},{passive:false});
+map.onpointerdown=e=>{map.setPointerCapture(e.pointerId);drag={x:e.offsetX,y:e.offsetY,vx:view.x,vy:view.y};};
+function nearest(x,y){
+  let best=30,result=null;
+  for(const r of rows){
+    const p=pixel(position(r)),dist=Math.hypot(p[0]-x,p[1]-y);
+    if(dist<best){best=dist;result=r;}
+  }
+  return result;
+}
+map.onpointermove=e=>{
+  if(drag){
+    view.x=drag.vx-(e.offsetX-drag.x)/view.scale;view.y=drag.vy+(e.offsetY-drag.y)/view.scale;drawPlan();
+  }else put('hover',nearest(e.offsetX,e.offsetY)?.id||'');
+};
+map.onpointerup=e=>{
+  if(drag&&Math.hypot(e.offsetX-drag.x,e.offsetY-drag.y)<4){
+    const r=nearest(e.offsetX,e.offsetY);if(r)select(r);
+  }
+  drag=null;
+};
+map.onpointercancel=()=>{drag=null;};
+map.onpointerleave=()=>put('hover','');
+const chart=$('profile');
+let toeDrag=null,handles=[],sampleAt;
+function drawProfile(){
+  if(!current)return;
+  const {c,w,h}=canvasContext('profile'),r=toeDrag?.preview||current,s=r.chain,z=r.samples.map(pt=>pt[2]);
+  const left=56,top=30,bottom=h-36,len=s.at(-1)||1;
+  handles=[];
+  sampleAt=px=>Math.round(Math.max(0,Math.min(1,(px-left)/(w-left-21)))*(s.length-1));
+  const low=z.reduce((a,b)=>Math.min(a,b),Infinity),high=z.reduce((a,b)=>Math.max(a,b),-Infinity);
+  const span=Math.max(.2,high-low),x=d=>left+d*(w-left-21)/len,y=v=>bottom-6-(v-low)*(bottom-top-12)/span;
+  const point=i=>[x(s[i]),y(z[i])],dy=tick(span/4),dx=tick(len/6);
+  label(c,'Elevation (m)',6,16);label(c,'Distance along section (m)',w/2,h-3,muted,'center');
+  for(let i=Math.ceil(low/dy);i<=Math.floor(high/dy);i++){
+    const v=i*dy;stroke(c,[[left,y(v)],[w-18,y(v)]],'#e4ebee');label(c,Number(v.toFixed(3)),left-6,y(v)+4,muted,'right');
+  }
+  for(let i=0;i<=len/dx;i++){
+    const v=i*dx;stroke(c,[[x(v),top],[x(v),bottom]],'#e4ebee');label(c,Number(v.toFixed(3)),x(v),bottom+14,muted,'center');
+  }
+  if(r.a){
+    c.fillStyle='#e2f2ed';c.fillRect(x(s[r.ai]),top,x(s[r.bi])-x(s[r.ai]),bottom-top);
+  }
+  stroke(c,s.map((_,i)=>point(i)),ink,1.8);
+  function marker(i,k){
+    const [px,py]=point(i),color=k==='A'?A:B;
+    if(r.a)handles.push({k,px,py});
+    stroke(c,[[px,top],[px,bottom]],color,1.2);
+    if(toeDrag?.k===k)circle(c,px,py,13,color+'33');
+    circle(c,px,py,7,color,true);circle(c,px,py,2,'white');
+    label(c,'Toe'+k,px,top-5,color,'center');
+  }
+  if(r.a){marker(r.ai,'A');marker(r.bi,'B');}
+  if(pending)marker(pending.i,pending.k);
+}
+function hitToe(e){
+  if(editing)return null;
+  const dist=h=>Math.hypot(h.px-e.offsetX,h.py-e.offsetY);
+  return handles.slice().sort((a,b)=>dist(a)-dist(b)).find(h=>dist(h)<=(e.pointerType==='touch'?22:13));
+}
+chart.onpointerdown=e=>{
+  if(toeDrag||e.button!==0||!e.isPrimary)return;
+  const hit=hitToe(e);
+  if(!hit)return;
+  const {k,px}=hit;
+  toeDrag={id:e.pointerId,k,offset:e.offsetX-px,preview:{...current}};
+  chart.setPointerCapture(e.pointerId);
+  chart.style.cursor='grabbing';
+  put('hint','Dragging Toe'+k+' · Release to apply · Esc to cancel');
+  drawProfile();
+};
+function moveToe(e){
+  const {k,offset,preview:r}=toeDrag;
+  const side=k.toLowerCase(),index=side+'i',other=k==='A'?r.bi:r.ai;
+  const target=sampleAt(e.offsetX-offset);
+  // Keep the opposite toe fixed, including for reversed sections.
+  const i=r[index]<other?Math.min(target,other-1):Math.max(target,other+1);
+  if(i===r[index])return;
+  r[index]=i;r[side]=r.samples[i];
+  r.width=distance(r.a,r.b);r.delta=Math.abs(r.a[2]-r.b[2]);
+  if(ref)r['d'+side]=ref[k==='A'?0:1](r[side]);
+  measurements(r);drawProfile();drawPlan();
+}
+function endToeDrag(commit){
+  if(!toeDrag)return;
+  const {id,preview:r}=toeDrag;
+  toeDrag=null;
+  if(chart.hasPointerCapture(id))chart.releasePointerCapture(id);
+  chart.style.cursor='';
+  if(commit&&(r.ai!==current.ai||r.bi!==current.bi)){
+    current.manual=[Math.min(r.ai,r.bi),Math.max(r.ai,r.bi)];
+    refresh();
+  }else{
+    measurements(current);updateHint();drawProfile();drawPlan();
+  }
+}
+chart.onpointermove=e=>{
+  if(!toeDrag)chart.style.cursor=hitToe(e)?'grab':'';
+  else if(e.pointerId===toeDrag.id)moveToe(e);
+};
+chart.onpointerup=e=>{
+  if(e.pointerId!==toeDrag?.id)return;
+  moveToe(e);endToeDrag(true);
+  chart.style.cursor=hitToe(e)?'grab':'';
+};
+chart.onpointercancel=chart.onlostpointercapture=e=>{
+  if(e.pointerId===toeDrag?.id)endToeDrag(false);
+};
+window.addEventListener('blur',()=>endToeDrag(false));
+chart.onclick=e=>{
+  if(!editing)return;
+  const r=current,i=sampleAt(e.offsetX);
+  if(!r.a&&!pending){
+    pending={i,k:editing};editing=editing==='A'?'B':'A';updateHint();drawProfile();return;
+  }
+  const other=pending?pending.i:editing==='A'?r.bi:r.ai;
+  if(i===other){put('hint','Select two distinct positions along the profile.');return;}
+  r.manual=[Math.min(i,other),Math.max(i,other)];
+  r.flip=editing==='A'?i>other:other>i;refresh();
+};
+const redraw=new ResizeObserver(()=>{if(current){drawPlan();drawProfile();}});
+redraw.observe($('mapBox'));redraw.observe($('profileBox'));
+for(const [key,title] of Object.entries(labels)){
+  const el=document.createElement('label');el.textContent=title;
+  const input=document.createElement('input');input.type='number';input.id='p_'+key;input.required=true;
+  input.min=['step','minWidth','maxGap'].includes(key)?0.001:0;
+  input.step=key==='interruptions'?1:'any';
+  if(key==='angle')input.max=89.999;
+  if(key==='interruptions')input.max=100;
+  el.append(input);$('params').append(el);
+}
+function fill(p){for(const key in labels)$('p_'+key).value=p[key];}
+on('settings',()=>{fill(params);$('config').showModal();});
+on('cancel',()=>$('config').close());on('original',()=>fill(defaults));on('trial',()=>fill(trial));
+$('form').onsubmit=e=>{
+  e.preventDefault();if(!clearOK())return;
+  const p=Object.fromEntries(Object.keys(labels).map(k=>[k,+$('p_'+k).value]));
+  try{const next=detect(sections,p);$('config').close();show(next,p);}catch(error){alert(error.message);}
+};
+on('open',()=>$('sectionsFile').click());on('browse',()=>$('sectionsFile').click());on('compare',()=>$('refFile').click());
+on('clearRef',()=>{ref=null;refName='';notice();refresh();});
+for(const id of ['sectionsFile','refFile'])$(id).onchange=async e=>{
+  const file=e.target.files[0];if(!file)return;
+  e.target.value='';
+  if(id==='sectionsFile'&&!clearOK())return;
+  try{
+    notice('Reading '+file.name+'…');
+    const data=await file.text();
+    if(id==='sectionsFile')install(data,file.name,defaults);
+    else{ref=reference(data);refName=file.name;$('showRef').checked=true;notice();refresh();}
+  }catch(error){notice('Could not load '+file.name+'. '+error.message+(rows.length?' Previous results remain open.':''));}
+};
+function save(suffix,content){
+  const link=document.createElement('a');
+  link.download=filename.replace(/(?:_css)?\.csv$/i,'')+suffix;
+  link.href=URL.createObjectURL(new Blob([content],{type:suffix.endsWith('.csv')?'text/csv;charset=utf-8':'application/dxf'}));
+  link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+}
+on('audit',()=>save('_audit.csv',auditCSV(rows)));
+on('export',()=>save('_generated_toelines.csv',toeCSV(valid)));
+on('sectionDXF',()=>save('_cross_sections.dxf',sectionDXF(valid)));
+on('dxf',()=>save('_generated_toelines.dxf',dxf(valid)));
+async function inflate(b64){
+  const raw=Uint8Array.from(atob(b64),c=>c.charCodeAt(0));
+  return new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+}
+async function example(css,name,comparison,refFile){
+  put('welcome','Reading example sections…');$('browse').disabled=$('open').disabled=true;
+  try{install(await inflate(css),name,trial,await inflate(comparison),refFile);}
+  catch(error){put('welcome','Open a cross-section CSV');notice('Example unavailable. '+error.message);}
+  finally{$('browse').disabled=$('open').disabled=false;}
+}
+
+</script>
+</body></html>
