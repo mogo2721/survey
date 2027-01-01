@@ -464,7 +464,6 @@ function refresh(){
   }));
   for(const button of $('downloadList').querySelectorAll('button'))button.disabled=false;
   for(const id of ['toeCSV','crestCSV','cad'])$(id).disabled=!total;
-  $('onlyNC').disabled=!count('NC');
   const joined=rows.filter(r=>r.stitched);
   put('notes',[
     joined.length?'Joined profile pieces with matching endpoints in '+joined.map(r=>r.id).join(', ')+'.':'',
@@ -483,7 +482,8 @@ function selectFilter(){
   put('reverseSections','Reverse sections ('+eligible+')');
   $('reverseSections').disabled=!eligible;
   put('matchCount',selection.length+' of '+rows.length);
-  put('onlyNC',filter==='NC'?'Show all':'Non-compliant only');
+  $('onlyNC').disabled=!filter&&!rows.some(nonCompliant);
+  put('onlyNC',filter?'Show all':'Non-compliant only');
   const body=$('resultsBody');body.replaceChildren();
   for(const r of selection){
     const tr=body.insertRow(),btn=document.createElement('button');
@@ -542,7 +542,7 @@ $('filter').onchange=e=>{filter=e.target.value;selectFilter();};
 $('section').onchange=e=>select(selection[+e.target.value]);
 on('prev',()=>select(selection[selection.indexOf(current)-1]));
 on('next',()=>select(selection[selection.indexOf(current)+1]));
-on('onlyNC',()=>{filter=filter==='NC'?'':'NC';selectFilter();});
+on('onlyNC',()=>{filter=filter?'':'NC';selectFilter();});
 function changeDirection(r,reverse){
   Object.assign(r,prepare({id:r.id,pts:r.pts,stitched:r.stitched},reverse));
   measure(r,target,minWidth);
