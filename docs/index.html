@@ -111,6 +111,7 @@ dialog::backdrop{background:#071e2c80}
 <div id="downloadList">
 <button id="export" disabled>Toe-line CSV</button>
 <button id="audit" disabled>Audit CSV</button>
+<button id="charts" disabled>All profile charts (ZIP)</button>
 <button id="dxf" disabled>Toe-line DXF</button>
 <div>Cross-section DXF</div>
 <button id="sectionDXF" disabled>Three layers by width</button>
@@ -159,6 +160,11 @@ dialog::backdrop{background:#071e2c80}
 <canvas id="detailPlot" aria-label="Local profile with equal horizontal and vertical scales and a dashed tangent"></canvas>
 <div class="row small"><span class="grow" id="gridLabel"></span>One sample<button id="stepLeft" aria-label="Move one sample left">←</button><button id="stepRight" aria-label="Move one sample right">→</button></div>
 </aside>
+<dialog id="chartProgress" aria-labelledby="chartTitle">
+<div class="row"><h2 id="chartTitle" class="grow">Exporting ground profiles</h2><button id="cancelCharts">Cancel</button></div>
+<progress id="chartBar" style="width:100%;margin:18px 0 6px;accent-color:var(--a)" aria-label="Chart export progress"></progress>
+<p id="chartStatus" class="small"></p>
+</dialog>
 <dialog id="config"><form id="form">
 <div class="row"><h2 class="grow">Detection settings</h2><button type="button" id="cancel">Close</button></div>
 <p class="small" style="margin:12px 0">Presets fill the fields below. Applying settings recalculates all sections and clears manual edits and exclusions.</p>
@@ -533,7 +539,7 @@ function refresh(){
   }
   setFilter();
   $('singleDXF').disabled=$('sectionDXF').disabled=!valid.length;
-  $('audit').disabled=false;$('export').disabled=$('dxf').disabled=valid.length<2;
+  $('charts').disabled=$('audit').disabled=false;$('export').disabled=$('dxf').disabled=valid.length<2;
   const warnings=[];
   if(valid.length<2)warnings.push('Two accepted sections are required to export toe lines.');
   if(rows.some(r=>r.flags.includes('Plan crossing')))warnings.push('Plan crossings detected. Use the Plan crossing filter to inspect them before export.');
@@ -616,6 +622,7 @@ downloads.addEventListener('focusout',e=>{
 });
 $('downloadList').addEventListener('click',e=>{if(e.target.closest('button'))closeDownloads();});
 document.addEventListener('keydown',e=>{
+  if($('chartProgress').open)return;
   if(e.key==='Escape'&&downloads.open)return closeDownloads();
   if(e.key==='Escape'&&current){endToeDrag(false);closeDetail();editing='';pending=null;updateHint();drawProfile();}});
 function canvasContext(id){
@@ -941,7 +948,7 @@ for(const id of ['sectionsFile','refFile'])$(id).onchange=async e=>{
 function save(suffix,content){
   const link=document.createElement('a');
   link.download=filename.replace(/(?:_css)?\.csv$/i,'')+suffix;
-  link.href=URL.createObjectURL(new Blob([content],{type:suffix.endsWith('.csv')?'text/csv;charset=utf-8':'application/dxf'}));
+  link.href=URL.createObjectURL(content instanceof Blob?content:new Blob([content],{type:suffix.endsWith('.csv')?'text/csv;charset=utf-8':'application/dxf'}));
   link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000);
 }
 on('audit',()=>save('_audit.csv',auditCSV(rows)));
@@ -959,6 +966,139 @@ async function example(css,name,comparison,refFile){
   catch(error){put('welcome','Open a cross-section CSV');notice('Example unavailable. '+error.message);}
   finally{$('browse').disabled=$('open').disabled=false;}
 }
+
+// Render independently of the on-screen zoom, device resolution and active filter.
+function profileChart(canvas,r){
+  const c=canvas.getContext('2d'),L=98,R=1190,T=40,H=398;
+  c.setTransform(1.5,0,0,1.5,0,0);
+  c.fillStyle='white';c.fillRect(0,0,1210,462);
+  const length=r.chain.at(-1)||1;
+  let low=Infinity,high=-Infinity;
+  for(const p of r.samples){low=Math.min(low,p[2]);high=Math.max(high,p[2]);}
+  const pad=Math.max(.1,(high-low)*.055);
+  low-=pad;high+=pad;
+  const x=d=>L+(R-L)*(.045+.91*d/length);
+  const y=z=>H-(z-low)*(H-T)/(high-low);
+  const point=i=>[x(r.chain[i]),y(r.samples[i][2])];
+  const ink='#151b24',shade='#ffe6b9',edge='#ffbd50',red='#ed1313';
+  const text=(s,a,b,align='center',size=15,max=1080)=>{
+    c.font=size+'px Arial, sans-serif';c.fillStyle=ink;c.textAlign=align;c.fillText(s,a,b,max);
+  };
+  text(r.id,(L+R)/2,29,'center',18);
+  text('Distance along cross section (m)',(L+R)/2,444);
+  c.save();c.translate(26,(T+H)/2);c.rotate(-Math.PI/2);text('Elevation Z (m)',0,0);c.restore();
+  if(r.a){
+    const start=x(r.chain[Math.min(r.ai,r.bi)]),end=x(r.chain[Math.max(r.ai,r.bi)]);
+    c.fillStyle=shade;c.fillRect(start,T,end-start,H-T);
+    for(const px of [start,end])stroke(c,[[px,T],[px,H]],edge,.8);
+  }
+  c.save();c.setLineDash([1.5,2]);
+  const dx=tick(length/9),dy=tick((high-low)/10);
+  for(let i=0;i*dx<=length*1.045;i++){
+    const px=x(i*dx);
+    stroke(c,[[px,T],[px,H]],'#c7cdd5',.7);
+    text(Number((i*dx).toPrecision(9)),px,H+21);
+  }
+  for(let i=Math.ceil(low/dy);i<=Math.floor(high/dy);i++){
+    const py=y(i*dy);
+    stroke(c,[[L,py],[R,py]],'#c7cdd5',.7);
+    text(Number((i*dy).toFixed(7)),L-9,py+5,'right',15,61);
+  }
+  c.restore();
+  const pts=r.samples.map((_,i)=>point(i));
+  stroke(c,pts,'#446fc5',2);
+  if(pts.length===1)circle(c,...pts[0],3,'#446fc5');
+  if(r.a)for(const i of [r.ai,r.bi])circle(c,...pts[i],6,red);
+  c.strokeStyle=ink;c.lineWidth=1;c.strokeRect(L,T,R-L,H-T);
+  // Prefer the upper left unless the profile or a toe would be obscured.
+  const w=242,h=r.a?88:50;
+  const positions=[T+8,H-h-8].flatMap(b=>[L+8,R-w-8,(L+R-w)/2].map(a=>[a,b]));
+  function cost([a,b]){
+    const inside=([px,py])=>px>a-8&&px<a+w+8&&py>b-8&&py<b+h+8;
+    return pts.filter(inside).length+(r.a&&[point(r.ai),point(r.bi)].some(inside)?pts.length+1:0);
+  }
+  const [a,b]=positions.sort((p,q)=>cost(p)-cost(q))[0];
+  c.fillStyle='rgba(255,255,255,.94)';c.fillRect(a,b,w,h);
+  c.strokeStyle='#c8ccd1';c.strokeRect(a,b,w,h);
+  const line=(s,i)=>text(s,a+41,b+17+19*i,'left',13,w-45);
+  if(r.a){
+    c.fillStyle=shade;c.fillRect(a+8,b+8,24,8);c.strokeStyle=edge;c.strokeRect(a+8,b+8,24,8);
+    circle(c,a+20,b+31,5.5,red);
+    line('Road segment (toe-line edges)',0);
+    line('Toe-line intersection points',1);
+    line('Width: '+fmt(r.width)+' m',2);
+    line('RL: '+fmt((r.a[2]+r.b[2])/2)+' m',3);
+  }else{
+    stroke(c,[[a+8,b+12],[a+32,b+12]],'#446fc5',2);
+    line('Ground profile',0);
+    line(r.excluded?'Excluded from audit':r.status==='TOO_FEW_POINTS'?'Too few points':'No toe pair detected',1);
+  }
+}
+
+// PNG is already compressed. Store each entry directly in a standard UTF-8 ZIP.
+const crcTable=Uint32Array.from({length:256},(_,n)=>{
+  for(let i=0;i<8;i++)n=(n>>>1)^((n&1)?0xedb88320:0);
+  return n;
+});
+function zipCharts(){
+  const files=[],directory=[],names=new Set(),encoder=new TextEncoder();
+  const now=new Date(),time=(now.getHours()<<11)|(now.getMinutes()<<5)|(now.getSeconds()>>1);
+  const date=((now.getFullYear()-1980)<<9)|((now.getMonth()+1)<<5)|now.getDate();
+  let offset=0,dirSize=0;
+  const limit=()=>{throw Error('Archive too large. Split the survey into smaller files.');};
+  function add(id,bytes){
+    let stem=Array.from(id.replace(/[<>:"/\\|?*\x00-\x1f]/g,'_')).slice(0,60).join('').replace(/[. ]+$/,'')||'section';
+    if(/^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(stem))stem='_'+stem;
+    let name=stem+'.png';
+    for(let i=2;names.has(name.toLowerCase());i++)name=stem+'_'+i+'.png';
+    names.add(name.toLowerCase());
+    const path=encoder.encode(name);
+    let crc=0xffffffff;
+    for(const byte of bytes)crc=(crc>>>8)^crcTable[(crc^byte)&255];
+    const local=new DataView(new ArrayBuffer(30));
+    local.setUint32(0,0x04034b50,true);local.setUint16(4,20,true);
+    local.setUint16(6,0x800,true);local.setUint16(10,time,true);local.setUint16(12,date,true);
+    local.setUint32(14,~crc,true);local.setUint32(18,bytes.length,true);local.setUint32(22,bytes.length,true);
+    local.setUint16(26,path.length,true);
+    const entry=new DataView(new ArrayBuffer(46));
+    entry.setUint32(0,0x02014b50,true);entry.setUint16(4,20,true);
+    new Uint8Array(entry.buffer,6,26).set(new Uint8Array(local.buffer,4));
+    entry.setUint32(42,offset,true);
+    files.push(local.buffer,path,bytes);directory.push(entry.buffer,path);
+    offset+=30+path.length+bytes.length;dirSize+=46+path.length;
+    if(offset+dirSize+22>=0xffffffff||names.size>=65535)limit();
+  }
+  function finish(){
+    const end=new DataView(new ArrayBuffer(22));
+    end.setUint32(0,0x06054b50,true);
+    end.setUint16(8,names.size,true);end.setUint16(10,names.size,true);
+    end.setUint32(12,dirSize,true);end.setUint32(16,offset,true);
+    return new Blob([...files,...directory,end.buffer],{type:'application/zip'});
+  }
+  return {add,finish};
+}
+on('charts',async()=>{
+  const dialog=$('chartProgress'),bar=$('chartBar'),canvas=document.createElement('canvas');
+  canvas.width=1815;canvas.height=693;
+  const zip=zipCharts();
+  bar.max=rows.length;bar.value=0;
+  $('charts').disabled=true;
+  dialog.showModal();
+  $('cancelCharts').onclick=()=>dialog.close();
+  try{
+    for(const [i,r] of rows.entries()){
+      put('chartStatus','Chart '+(i+1)+' of '+rows.length+' · '+r.id);
+      profileChart(canvas,r);
+      const png=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+      if(!png)throw Error('Could not render '+r.id);
+      const bytes=new Uint8Array(await png.arrayBuffer());
+      if(!dialog.open)return;
+      zip.add(r.id,bytes);bar.value=i+1;
+    }
+    save('_ground_profiles.zip',zip.finish());
+  }catch(error){notice('Chart export failed. '+error.message);}
+  finally{dialog.close();canvas.width=0;$('charts').disabled=false;}
+});
 
 </script>
 </body></html>
