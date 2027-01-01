@@ -148,7 +148,7 @@ dialog::backdrop{background:#071e2c80}
 <div class="layout">
 <section class="card" id="mapCard">
 <div class="bar row"><h2 class="grow">Ramp plan</h2><div class="legend"><span class="a">ToeA</span><span class="b">ToeB</span><span class="flag">Review</span><label id="overlay"><input id="showRef" type="checkbox">Reference</label></div></div>
-<div class="legend small" style="padding:9px 18px;border-bottom:1px solid var(--line)">3D width <span style="color:#b62828">Below 20 m</span><span class="yellow">20–21 m</span><span style="color:#187a37">Above 21 m</span></div>
+<div class="legend small" style="padding:9px 18px;border-bottom:1px solid var(--line)">3D width <span style="color:#b62828">Below 20 m</span><span class="yellow">20 to under 21 m</span><span style="color:#187a37">21 m and above</span></div>
 <div id="mapBox"><canvas id="plan" aria-label="Plan view of the toe lines"></canvas>
 <div id="mapButtons"><button id="zoomIn" title="Zoom in">+</button><button id="zoomOut" title="Zoom out">−</button><button id="fit">Fit</button><button id="locate">Locate</button></div></div>
 <div class="foot row small"><span class="grow">Click a section to inspect · Scroll to zoom · Drag to pan</span><span id="hover"></span></div>
@@ -156,13 +156,16 @@ dialog::backdrop{background:#071e2c80}
 <section class="card" id="inspector">
 <div class="bar row"><h2 class="grow">Section</h2>
 <select id="filter" aria-label="Filter sections"></select><button id="prev" aria-label="Previous section">‹</button><select id="section" aria-label="Section ID"></select><button id="next" aria-label="Next section">›</button></div>
+<div id="noMatches" hidden style="padding:24px 18px"><p role="status">No sections remain in this category.</p><button id="clearCategory" style="margin-top:12px">Show all</button></div>
+<div id="sectionContent">
 <div id="details">
 <div class="row"><strong id="width"></strong><span class="small grow">3D width</span><span class="small" id="delta"></span></div>
 <div id="flags"></div>
 </div>
 <div id="profileBox"><canvas id="profile" aria-label="Elevation profile with draggable ToeA and ToeB points" aria-describedby="hint"></canvas></div>
-<div style="margin:0 12px;overflow:auto"><table><thead><tr><th title="Angle from horizontal, positive uphill from left to right">Toe / tangent</th><th>X</th><th>Y</th><th>Z</th><th title="3D distance to the same reference line, in metres">Ref. Δ</th></tr></thead><tbody id="coords"></tbody></table></div>
+<div style="margin:0 12px;overflow:auto"><table><thead><tr><th title="Adjacent road segment, positive uphill from left to right">Toe / road angle</th><th>X</th><th>Y</th><th>Z</th><th title="3D distance to the same reference line, in metres">Ref. Δ</th></tr></thead><tbody id="coords"></tbody></table></div>
 <div class="row" id="edit"><button id="pickA" class="a">Set ToeA</button><button id="pickB" class="b">Set ToeB</button><button id="swap">Swap sides</button><button id="reset">Reset picks</button><button id="exclude">Exclude</button><span id="hint" class="small"></span></div>
+</div>
 </section>
 </div>
 <section class="card" id="results">
@@ -173,10 +176,10 @@ dialog::backdrop{background:#071e2c80}
 </div>
 </main>
 <aside id="lens" hidden aria-label="Toe profile detail">
-<div class="row"><strong id="lensToe"></strong><span class="small">Tangent</span><strong id="lensAngle" class="grow"></strong>
+<div class="row"><strong id="lensToe"></strong><span class="small">Road angle</span><strong id="lensAngle" class="grow"></strong>
 <button id="lessZoom" aria-label="Zoom out of detail">−</button><button id="moreZoom" aria-label="Zoom into detail">+</button><button id="closeDetail" aria-label="Close detail">×</button></div>
 <div class="row" id="lensMeta"><span id="lensStation"></span><span id="lensZ"></span></div>
-<canvas id="detailPlot" aria-label="Local profile with equal horizontal and vertical scales and a dashed tangent"></canvas>
+<canvas id="detailPlot" aria-label="Local profile with equal horizontal and vertical scales and the highlighted road segment with its dashed extension"></canvas>
 <div class="row small"><span class="grow" id="gridLabel"></span>One sample<button id="stepLeft" aria-label="Move one sample left">←</button><button id="stepRight" aria-label="Move one sample right">→</button></div>
 </aside>
 <dialog id="chartProgress" aria-labelledby="chartTitle">
@@ -516,8 +519,8 @@ function dxf(valid){
     }
   });
 }
-const sectionLayers=[['CS_BELOW_20M',1],['CS_20_TO_21M',2],['CS_ABOVE_21M',3]];
-function widthBand(width){return width<20?0:width>21?2:1;}
+const sectionLayers=[['CS_BELOW_20M',1],['CS_20_TO_UNDER_21M',2],['CS_21M_AND_ABOVE',3]];
+function widthBand(width){return width<20?0:width>=21?2:1;}
 function sectionDXF(valid,singleLayer=false){
   if(!valid.length)throw Error('No accepted cross sections.');
   const shared='CROSS_SECTIONS';
@@ -554,7 +557,7 @@ function show(next,p){
   $('empty').hidden=true;$('workspace').hidden=false;
   notice();refresh();fit();
 }
-const bands=['Below 20 m','20–21 m','Above 21 m'];
+const bands=['Below 20 m','20 to under 21 m','21 m and above'];
 const resultBand=r=>Number.isFinite(r.width)?widthBand(r.width):-1;
 const widthFilter='3D width < 21 m';
 const below21=r=>Number.isFinite(r.width)&&r.width<21;
@@ -576,15 +579,14 @@ function refresh(){
   for(const flag of [...new Set(rows.flatMap(r=>r.flags))].sort()){
     filters.push([flag,flag,rows.filter(r=>r.flags.includes(flag)).length]);
   }
-  if(!filters.some(([val,,n])=>val===filter&&n))filter='';
+  if(!filters.some(([val])=>val===filter))filters.push([filter,filter,0]);
   $('filter').replaceChildren(...filters.map(([val,name,n])=>{
     const option=new Option(name+' ('+n+')',val);
     option.disabled=n===0;
     return option;
   }));
   if(!matches(current)){
-    if(filter===widthFilter||bands.includes(filter))current=valid.find(r=>r.index>current.index&&matches(r))||valid.find(matches);
-    else filter='';
+    current=rows.find(r=>r.index>current.index&&matches(r))||rows.find(matches)||current;
   }
   setFilter();
   $('tagA').disabled=$('tagB').disabled=$('singleDXF').disabled=$('sectionDXF').disabled=!valid.length;
@@ -621,12 +623,21 @@ function renderResults(){
     tr.onclick=()=>{select(r);$('inspector').scrollIntoView({block:'nearest'});};
   }
 }
+on('clearCategory',()=>{filter='';setFilter();});
 function setFilter(){
   selection=rows.filter(matches);
-  if(!selection.length){filter='';selection=rows;}
+  const empty=!selection.length;
+  $('sectionContent').hidden=empty;
+  $('noMatches').hidden=!empty;
+  $('section').disabled=$('locate').disabled=empty;
   $('filter').value=filter;
   renderResults();
   $('section').replaceChildren(...selection.map(r=>new Option(r.id,r.index)));
+  if(empty){
+    closeDetail();editing='';pending=null;
+    $('prev').disabled=$('next').disabled=true;
+    drawPlan();return;
+  }
   select(matches(current)?current:selection[0]);
 }
 function select(r){
@@ -666,8 +677,8 @@ function measurements(r){
     if(r.a){
       const btn=document.createElement('button'),angle=document.createElement('span');
       btn.textContent='Toe'+k.toUpperCase();
-      angle.textContent=angleText(r,r[k+'i']);
-      btn.append(angle);btn.title='Inspect tangent and adjust one sample at a time';
+      angle.textContent=angleText(roadSegment(r,r[k+'i'],k==='a'?r.bi:r.ai));
+      btn.append(angle);btn.title='Inspect the adjacent road segment and adjust one sample at a time';
       btn.onclick=()=>inspectToe(k.toUpperCase());
       tr.cells[0].replaceChildren(btn);
     }
@@ -760,7 +771,7 @@ function drawPlan(){
     }
     c.setLineDash([]);
   }
-  const active=toeDrag?.preview||current;
+  const active=selection.length?(toeDrag?.preview||current):null;
   const displayed=toeDrag?valid.map(r=>r===current?active:r):valid;
   const colours=['#d33232','#e9b900','#219345'];
   for(const r of displayed){
@@ -775,12 +786,14 @@ function drawPlan(){
   }
   c.globalAlpha=1;
   for(const r of selection)if(r.flags.length)circle(c,...pixel(position(r===current?active:r)),view.scale>1?3.4:2.1,amber);
-  const [x,y]=pixel(position(active));
-  if(active.a)stroke(c,[pixel(active.a),pixel(active.b)],blue,3);
-  circle(c,x,y,5,blue,true);
-  const t=current.id,tw=c.measureText(t).width+16;
-  const left=x+tw+12>w?x-12-tw:x+12,top=y<30?y+7:y-27;
-  c.fillStyle=ink;c.beginPath();c.roundRect(left,top,tw,22,4);c.fill();label(c,t,left+8,top+15,'white');
+  if(active){
+    const [x,y]=pixel(position(active));
+    if(active.a)stroke(c,[pixel(active.a),pixel(active.b)],blue,3);
+    circle(c,x,y,5,blue,true);
+    const t=current.id,tw=c.measureText(t).width+16;
+    const left=x+tw+12>w?x-12-tw:x+12,top=y<30?y+7:y-27;
+    c.fillStyle=ink;c.beginPath();c.roundRect(left,top,tw,22,4);c.fill();label(c,t,left+8,top+15,'white');
+  }
   c.fillStyle=ink;c.beginPath();c.moveTo(26,31);c.lineTo(20,46);c.lineTo(26,42);c.lineTo(32,46);c.fill();
   label(c,'N',26,24,ink,'center');
   stroke(c,[[18,h-22],[18,h-17],[18+spacing,h-17],[18+spacing,h-22]],ink,1.5);
@@ -813,13 +826,15 @@ map.onpointercancel=()=>{drag=null;};
 map.onpointerleave=()=>put('hover','');
 const chart=$('profile');
 let toeDrag=null,handles=[],sampleAt;
-// Signed local slope in profile order. Use one-sided differences at the ends.
-function tangent(r,i){
-  const l=Math.max(0,i-1),h=Math.min(i+1,r.samples.length-1);
-  return Math.atan2(r.samples[h][2]-r.samples[l][2],r.chain[h]-r.chain[l]);
+// Use only the road segment touching this toe. Keep the profile's left-to-right sign.
+function roadSegment(r,i,other){
+  if(!Number.isInteger(other)||other===i)return null;
+  const j=i+Math.sign(other-i),l=Math.min(i,j),h=Math.max(i,j);
+  return {j,angle:Math.atan2(r.samples[h][2]-r.samples[l][2],r.chain[h]-r.chain[l])};
 }
-function angleText(r,i){
-  const deg=Number((tangent(r,i)*180/Math.PI).toFixed(1));
+function angleText(segment){
+  if(!segment)return '—';
+  const deg=Number((segment.angle*180/Math.PI).toFixed(1));
   return (deg>0?'+':'')+deg.toFixed(1)+'°';
 }
 const lens=$('lens');
@@ -840,7 +855,9 @@ function showDetail(k,i,preview=false){
   const color=k==='A'?A:B;
   detail={k,i,preview};lens.hidden=false;
   lens.style.setProperty('--accent',color);
-  put('lensToe','Toe'+k);put('lensAngle',angleText(r,i));
+  const opposite=r.a?(k==='A'?r.bi:r.ai):pending?.i;
+  const segment=roadSegment(r,i,opposite);
+  put('lensToe','Toe'+k);put('lensAngle',angleText(segment));
   put('lensStation','Station '+fmt(r.chain[i],3)+' m');
   put('lensZ','Z '+fmt(r.samples[i][2],3)+' m');
   const {c,w,h}=canvasContext('detailPlot');
@@ -861,8 +878,12 @@ function showDetail(k,i,preview=false){
   const points=Array.from({length:hi-lo+1},(_,j)=>[x(lo+j),y(lo+j)]);
   stroke(c,points,ink,2);
   for(const pt of points)circle(c,...pt,2.5,ink);
-  const a=tangent(r,i),dx=0.38*w*Math.cos(a),dy=0.38*w*Math.sin(a);
-  c.setLineDash([6,4]);stroke(c,[[cx-dx,cy+dy],[cx+dx,cy-dy]],color,2);c.setLineDash([]);
+  if(segment){
+    const {j,angle}=segment,dx=0.38*w*Math.cos(angle),dy=0.38*w*Math.sin(angle);
+    c.setLineDash([6,4]);stroke(c,[[cx-dx,cy+dy],[cx+dx,cy-dy]],color,2);c.setLineDash([]);
+    stroke(c,[[cx,cy],[x(j),y(j)]],color,4);
+    circle(c,x(j),y(j),4,color,true);
+  }
   circle(c,cx,cy,7,color,true);circle(c,cx,cy,2,'white');
   put('gridLabel','1:1 · '+grid+' m grid');
   $('lessZoom').disabled=zoomFactor<=0.5;$('moreZoom').disabled=zoomFactor>=4;
@@ -872,8 +893,11 @@ function showDetail(k,i,preview=false){
   }
   placeDetail();
 }
+document.addEventListener('pointerdown',e=>{
+  if(detail&&!toeDrag&&!lens.contains(e.target))closeDetail();
+},true);
 function inspectToe(k){
-  if(!current.a)return;
+  if(!selection.length||!current.a)return;
   editing='';pending=null;updateHint();drawProfile();
   showDetail(k,current[k.toLowerCase()+'i']);
 }
@@ -895,7 +919,7 @@ window.addEventListener('scroll',placeDetail,{passive:true});
 window.addEventListener('resize',()=>{if(detail)showDetail(detail.k,detail.i,detail.preview);});
 
 function drawProfile(){
-  if(!current)return;
+  if(!current||!selection.length)return;
   const {c,w,h}=canvasContext('profile'),r=toeDrag?.preview||current,s=r.chain,z=r.samples.map(pt=>pt[2]);
   const left=56,top=30,bottom=h-36,len=s.at(-1)||1;
   handles=[];
