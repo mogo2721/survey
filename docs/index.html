@@ -224,8 +224,14 @@ function fields(line) {
   return [...row,field];
 }
 // Some CAD exports restart numbering for each fragment of the same ID.
-// Only reconnect fragments with a unique matching 3D endpoint within 1 cm.
-function assemble(id,rows){
+// A short gap must continue both fragments in plan, with little elevation change.
+function alignedGap(a,b){
+  const p=a.at(-1),q=b[0],gap=diff(q,p).slice(0,2);
+  if(Math.abs(q[2]-p[2])>0.03||!xy(p,q))return false;
+  const follows=v=>dot(v,gap)>=Math.cos(5*Math.PI/180)*Math.hypot(...v)*xy(p,q) && Math.hypot(...v)>0;
+  return follows(diff(p,a.at(-2)).slice(0,2))&&follows(diff(b[1],q).slice(0,2));
+}
+function assemble(id,rows,allowGap){
   const ordered=rows.slice().sort((a,b)=>a.n-b.n);
   if(!ordered.some((r,i)=>i&&r.n===ordered[i-1].n))return {pts:ordered.map(r=>r.xyz)};
   const parts=[];
@@ -233,9 +239,10 @@ function assemble(id,rows){
     if(!i||r.n<=rows[i-1].n)parts.push([]);
     parts.at(-1).push(r.xyz);
   }
-  const fail=()=>{throw Error('Repeated numbering in '+id+'. Check that its pieces are ordered and meet within 0.01 m, or assign distinct IDs.');};
+  const fail=()=>{throw Error('Repeated numbering in '+id+'. Cannot uniquely join its pieces. Check endpoint gaps and direction, or assign distinct IDs.');};
   if(parts.some(a=>a.length<2)||parts.length>1000)fail();
   parts.sort((a,b)=>b.length-a.length);
+  const tryGap=allowGap&&parts.length===2;
   let pts=parts.shift();
   while(parts.length){
     const hits=[[],[]];
@@ -244,6 +251,20 @@ function assemble(id,rows){
         if(distance(pts.at(-end),part.at(-side))<=0.01)hits[end].push({k,side});
       }
     });
+    // Keep the original 1 cm rule for touching pieces and reference lines.
+    if(tryGap&&!hits[0].length&&!hits[1].length){
+      const candidates=[],part=parts[0];
+      for(const end of [0,1])for(const side of [0,1]){
+        const gap=distance(pts.at(-end),part.at(-side));
+        if(gap<=0.15)candidates.push({end,side,gap});
+      }
+      if(candidates.length!==1)fail();
+      const {end,side,gap}=candidates[0];
+      if(side===end)part.reverse();
+      const [a,b]=end?[pts,part]:[part,pts];
+      if(!alignedGap(a,b))fail();
+      return {pts:a.concat(b),stitched:true,gap};
+    }
     if(hits.some(h=>h.length>1)||(!hits[0].length&&!hits[1].length))fail();
     const end=hits[0].length?0:1, {k,side}=hits[end][0];
     const [part]=parts.splice(k,1);
@@ -252,7 +273,7 @@ function assemble(id,rows){
   }
   return {pts,stitched:true};
 }
-function readCSV(text){
+function readCSV(text,allowGap=true){
   const lines=text.trim().split(/\r\n?|\n/);
   const cols=fields(lines[0]).map(s=>s.toLowerCase().replace(/[\s*_-]/g,''));
   function find(...names){
@@ -275,8 +296,8 @@ function readCSV(text){
   if(groups.size<2)throw Error('At least two distinct IDs are required.');
   const sort=new Intl.Collator('en',{numeric:true});
   return Array.from(groups,([id,rows])=>{
-    const {pts,stitched}=assemble(id,rows);
-    return {id,pts,stitched,center:mid(pts[0],pts.at(-1))};
+    const {pts,stitched,gap}=assemble(id,rows,allowGap);
+    return {id,pts,stitched,gap,center:mid(pts[0],pts.at(-1))};
   }).sort((a,b)=>sort.compare(a.id,b.id));
 }
 function profile(section,p){
@@ -381,7 +402,7 @@ function referenceIndex(pts){
   };
 }
 function reference(csv){
-  const lines=readCSV(csv);
+  const lines=readCSV(csv,false);
   return ['ToeA','ToeB'].map(name=>{
     const line=lines.find(s=>s.id.toLowerCase()===name.toLowerCase());
     if(!line)throw Error('The reference CSV needs both ToeA and ToeB IDs.');
@@ -396,6 +417,7 @@ function join(rows,p,ref=null){
     r.index=index;
     r.flags=[];r.a=r.b=r.width=r.delta=r.va=r.vb=r.da=r.db=r.link=null;
     if(r.stitched)r.flags.push('Joined pieces');
+    if(r.gap)r.flags.push('Gap bridged');
     if(r.ambiguous)r.flags.push('Check side');
     if(r.excluded){r.flags.push('Excluded');continue;}
     if(!r.auto&&!r.manual){r.flags.push(r.status==='NO_CANDIDATE'?'No road':'Too few points');continue;}
@@ -568,6 +590,7 @@ function refresh(){
   $('tagA').disabled=$('tagB').disabled=$('singleDXF').disabled=$('sectionDXF').disabled=!valid.length;
   $('charts').disabled=$('audit').disabled=false;$('export').disabled=$('dxf').disabled=valid.length<2;
   const warnings=[];
+  if(rows.some(r=>r.gap))warnings.push('Use the Gap bridged filter to review sections joined across a short gap.');
   if(valid.length<2)warnings.push('Two accepted sections are required to export toe lines.');
   if(rows.some(r=>r.flags.includes('Plan crossing')))warnings.push('Plan crossings detected. Use the Plan crossing filter to inspect them before export.');
   if(valid.length<rows.length)warnings.push('Skipped or excluded sections are bridged by straight links.');
@@ -622,7 +645,7 @@ function select(r){
   if(top<header||top+row.offsetHeight>scroller.clientHeight)scroller.scrollTop+=top-header;
   $('prev').disabled=selection.indexOf(r)<=0;$('next').disabled=selection.indexOf(r)>=selection.length-1;
   measurements(r);
-  put('flags',r.flags.length?r.flags.join('  ·  '):'No review flags');
+  put('flags',r.flags.length?r.flags.map(flag=>flag==='Gap bridged'?flag+' ('+fmt(r.gap,5)+' m)':flag).join('  ·  '):'No review flags');
   $('flags').className=r.flags.length?'':'good';
   put('exclude',r.excluded?'Include':'Exclude');
   $('pickA').disabled=$('pickB').disabled=r.samples.length<2||r.excluded;
