@@ -99,6 +99,18 @@ dialog::backdrop{background:#071e2c80}
 [hidden]{display:none!important}
 @media(max-width:970px){.layout{grid-template-columns:100%}#mapBox{min-height:390px}.stats div{padding:0 10px}.stats b{font-size:19px}header small{display:none}}
 @media(max-width:600px){.stats{grid-template-columns:repeat(2,1fr);gap:12px}.stats div{border:0}.bar,.foot{padding:10px}.legend{gap:8px}header .grow,nav .grow{flex-basis:100%}#details{padding:10px 8px 0}table{font-size:11px}td,th{padding:4px 1px}#edit{margin:10px}#mapBox{min-height:330px}#profileBox{height:188px}.stats span{font-size:12px}}
+#results{margin-top:16px}
+#resultScroll{overflow:auto;max-height:350px}
+#resultScroll table{min-width:850px}
+#resultScroll td,#resultScroll th{padding:9px 14px}
+#resultScroll th{position:sticky;top:0;background:#f2f7f8;z-index:1}
+#resultsBody tr{cursor:pointer}
+#resultsBody tr:hover,#resultsBody tr.selected{background:#ebf6f5}
+#resultsBody tr.selected{box-shadow:inset 3px 0 var(--a)}
+#resultsBody button{min-height:0;padding:0;background:none;border:0;font:inherit;color:#086865}
+#resultsBody td:nth-last-child(-n+3){font-family:'Segoe UI',Arial,sans-serif}
+#resultsBody td:last-child{white-space:nowrap;font-weight:600}
+.band0{color:#b62828}.band1{color:#936500}.band2{color:#187a37}
 </style>
 </head>
 <body>
@@ -153,6 +165,10 @@ dialog::backdrop{background:#071e2c80}
 <div class="row" id="edit"><button id="pickA" class="a">Set ToeA</button><button id="pickB" class="b">Set ToeB</button><button id="swap">Swap sides</button><button id="reset">Reset picks</button><button id="exclude">Exclude</button><span id="hint" class="small"></span></div>
 </section>
 </div>
+<section class="card" id="results">
+<div class="bar row"><h2 class="grow">Section results</h2><small id="matchCount"></small><button id="toggleResults">Below 21 m only</button></div>
+<div id="resultScroll"><table><thead><tr><th>Section</th><th>3D width (m)</th><th>ToeA RL (m)</th><th>ToeB RL (m)</th><th>ΔZ (m)</th><th>Selection</th><th>Review flags</th><th>Result</th></tr></thead><tbody id="resultsBody"></tbody></table></div>
+</section>
 <footer class="small" id="notes"></footer>
 </div>
 </main>
@@ -516,6 +532,8 @@ function show(next,p){
   $('empty').hidden=true;$('workspace').hidden=false;
   notice();refresh();fit();
 }
+const bands=['Below 20 m','20–21 m','Above 21 m'];
+const resultBand=r=>Number.isFinite(r.width)?widthBand(r.width):-1;
 const widthFilter='3D width < 21 m';
 const below21=r=>Number.isFinite(r.width)&&r.width<21;
 function refresh(){
@@ -531,7 +549,8 @@ function refresh(){
   put('refTitle',ref?'Median offset to ref.':'Height warnings');
   put('refStat',ref?(valid.length?fmt(median(valid.flatMap(r=>[r.da,r.db])))+' m':'–'):valid.filter(r=>r.delta>params.height).length);
   const filters=[['','All sections',rows.length],['*','All flags',flagged.length],
-    [widthFilter,widthFilter,valid.filter(below21).length]];
+    [widthFilter,widthFilter,valid.filter(below21).length],
+    ...bands.map((name,i)=>[name,name,valid.filter(r=>resultBand(r)===i).length])];
   for(const flag of [...new Set(rows.flatMap(r=>r.flags))].sort()){
     filters.push([flag,flag,rows.filter(r=>r.flags.includes(flag)).length]);
   }
@@ -542,7 +561,7 @@ function refresh(){
     return option;
   }));
   if(!matches(current)){
-    if(filter===widthFilter)current=valid.find(r=>r.index>current.index&&below21(r))||valid.find(below21);
+    if(filter===widthFilter||bands.includes(filter))current=valid.find(r=>r.index>current.index&&matches(r))||valid.find(matches);
     else filter='';
   }
   setFilter();
@@ -556,13 +575,34 @@ function refresh(){
   put('notes',warnings.join(' ')+' '+(ref?far+' sections have a toe over 2 m from its 3D reference line. Reference data is used only for comparison. ':'')+'Check long links and bends before CAD use. ToeA follows decreasing IDs and ToeB follows increasing IDs. Coordinates and distances are in metres.');
 }
 function matches(r){
+  if(bands.includes(filter))return bands[resultBand(r)]===filter;
   if(filter===widthFilter)return below21(r);
   return !filter||(filter==='*'?r.flags.length:r.flags.includes(filter));
+}
+on('toggleResults',()=>{filter=filter?'':widthFilter;setFilter();});
+function renderResults(){
+  put('matchCount',selection.length+' of '+rows.length);
+  put('toggleResults',filter?'Show all':'Below 21 m only');
+  $('toggleResults').disabled=!filter&&!valid.some(below21);
+  const body=$('resultsBody');
+  body.replaceChildren();
+  for(const r of selection){
+    const tr=body.insertRow(),btn=document.createElement('button');
+    btn.textContent=r.id;tr.insertCell().append(btn);
+    for(const value of [r.width,r.a?.[2],r.b?.[2],r.delta])tr.insertCell().textContent=fmt(value,3);
+    tr.insertCell().textContent=r.excluded?'Excluded':!r.a?'–':(r.manual?'Manual':'Auto')+(r.flip!==r.initialFlip?' · Swapped':'');
+    tr.insertCell().textContent=r.flags.join(' · ')||'–';
+    const result=tr.insertCell(),band=resultBand(r);
+    result.textContent=bands[band]??'–';
+    if(band>=0)result.className='band'+band;
+    tr.onclick=()=>{select(r);$('inspector').scrollIntoView({block:'nearest'});};
+  }
 }
 function setFilter(){
   selection=rows.filter(matches);
   if(!selection.length){filter='';selection=rows;}
   $('filter').value=filter;
+  renderResults();
   $('section').replaceChildren(...selection.map(r=>new Option(r.id,r.index)));
   select(matches(current)?current:selection[0]);
 }
@@ -573,6 +613,13 @@ function select(r){
   chart.style.cursor='';
   if(!matches(r)){filter='';setFilter();return;}
   $('section').value=r.index;
+  const body=$('resultsBody'),scroller=$('resultScroll');
+  body.querySelector('.selected')?.classList.remove('selected');
+  const row=body.rows[selection.indexOf(r)];
+  row.classList.add('selected');
+  const top=row.getBoundingClientRect().top-scroller.getBoundingClientRect().top;
+  const header=body.parentElement.tHead.offsetHeight;
+  if(top<header||top+row.offsetHeight>scroller.clientHeight)scroller.scrollTop+=top-header;
   $('prev').disabled=selection.indexOf(r)<=0;$('next').disabled=selection.indexOf(r)>=selection.length-1;
   measurements(r);
   put('flags',r.flags.length?r.flags.join('  ·  '):'No review flags');
@@ -693,12 +740,18 @@ function drawPlan(){
   const active=toeDrag?.preview||current;
   const displayed=toeDrag?valid.map(r=>r===current?active:r):valid;
   const colours=['#d33232','#e9b900','#219345'];
-  for(const r of displayed)stroke(c,[pixel(r.a),pixel(r.b)],colours[widthBand(r.width)],1.3);
+  for(const r of displayed){
+    const highlighted=!filter||r===active||matches(r);
+    c.globalAlpha=highlighted?1:.14;
+    stroke(c,[pixel(r.a),pixel(r.b)],colours[widthBand(r.width)],filter&&highlighted?2.8:1.3);
+  }
+  c.globalAlpha=filter ? .38:1;
   for(const [k,col] of [['a',A],['b',B]]){
     stroke(c,displayed.map(r=>pixel(r[k])),col,2);
     if(view.scale>1.3)for(const r of displayed)circle(c,...pixel(r[k]),2.8,col);
   }
-  for(const r of rows)if(r.flags.length)circle(c,...pixel(position(r===current?active:r)),view.scale>1?3.4:2.1,amber);
+  c.globalAlpha=1;
+  for(const r of selection)if(r.flags.length)circle(c,...pixel(position(r===current?active:r)),view.scale>1?3.4:2.1,amber);
   const [x,y]=pixel(position(active));
   if(active.a)stroke(c,[pixel(active.a),pixel(active.b)],blue,3);
   circle(c,x,y,5,blue,true);
@@ -716,7 +769,7 @@ map.addEventListener('wheel',e=>{e.preventDefault();zoom(e.deltaY<0?1.22:1/1.22,
 map.onpointerdown=e=>{map.setPointerCapture(e.pointerId);drag={x:e.offsetX,y:e.offsetY,vx:view.x,vy:view.y};};
 function nearest(x,y){
   let best=30,result=null;
-  for(const r of rows){
+  for(const r of selection){
     const p=pixel(position(r)),dist=Math.hypot(p[0]-x,p[1]-y);
     if(dist<best){best=dist;result=r;}
   }
