@@ -53,6 +53,15 @@ canvas{width:100%;height:100%;display:block}
 #plan{position:absolute;inset:0;cursor:crosshair;touch-action:none}
 #mapButtons{position:absolute;right:12px;top:12px;display:flex;gap:4px}
 #mapButtons button{min-width:33px}
+#lens{position:fixed;z-index:5;width:min(374px,96vw);max-height:96vh;overflow:auto;padding:12px;border:1px solid var(--line);border-top:3px solid var(--accent);border-radius:10px;background:white;box-shadow:0 10px 32px #112e4140}
+#lens .row{gap:6px;flex-wrap:nowrap}
+#lens button{padding:3px 9px;min-height:29px}
+#lensAngle,#lensToe{color:var(--accent);font-size:16px}
+#detailPlot{height:clamp(100px,22vh,185px);background:#f7fbfc;border-radius:5px;margin:9px 0}
+#lensMeta{margin:6px 0;font:12px var(--mono);justify-content:space-between}
+#coords button{padding:1px 0;border:0;min-height:22px;font:inherit;text-decoration:underline dotted;text-underline-offset:3px}
+#coords button span{margin-left:5px;display:inline-block}
+@media(max-width:600px){#coords button span{display:block;margin:0}}
 #profileBox{height:224px;margin:4px 12px 0}
 #profile{cursor:crosshair;touch-action:none;user-select:none}
 #inspector .bar{gap:6px}
@@ -118,13 +127,20 @@ dialog::backdrop{background:#071e2c80}
 <div id="flags"></div>
 </div>
 <div id="profileBox"><canvas id="profile" aria-label="Elevation profile with draggable ToeA and ToeB points" aria-describedby="hint"></canvas></div>
-<div style="margin:0 12px;overflow:auto"><table><thead><tr><th>Toe</th><th>X</th><th>Y</th><th>Z</th><th title="3D distance to the same reference line, in metres">Ref. Δ</th></tr></thead><tbody id="coords"></tbody></table></div>
+<div style="margin:0 12px;overflow:auto"><table><thead><tr><th title="Angle from horizontal, positive uphill from left to right">Toe / tangent</th><th>X</th><th>Y</th><th>Z</th><th title="3D distance to the same reference line, in metres">Ref. Δ</th></tr></thead><tbody id="coords"></tbody></table></div>
 <div class="row" id="edit"><button id="pickA" class="a">Set ToeA</button><button id="pickB" class="b">Set ToeB</button><button id="swap">Swap sides</button><button id="reset">Reset picks</button><button id="exclude">Exclude</button><span id="hint" class="small"></span></div>
 </section>
 </div>
 <footer class="small" id="notes"></footer>
 </div>
 </main>
+<aside id="lens" hidden aria-label="Toe profile detail">
+<div class="row"><strong id="lensToe"></strong><span class="small">Tangent</span><strong id="lensAngle" class="grow"></strong>
+<button id="lessZoom" aria-label="Zoom out of detail">−</button><button id="moreZoom" aria-label="Zoom into detail">+</button><button id="closeDetail" aria-label="Close detail">×</button></div>
+<div class="row" id="lensMeta"><span id="lensStation"></span><span id="lensZ"></span></div>
+<canvas id="detailPlot" aria-label="Local profile with equal horizontal and vertical scales and a dashed tangent"></canvas>
+<div class="row small"><span class="grow" id="gridLabel"></span>One sample<button id="stepLeft" aria-label="Move one sample left">←</button><button id="stepRight" aria-label="Move one sample right">→</button></div>
+</aside>
 <dialog id="config"><form id="form">
 <div class="row"><h2 class="grow">Detection settings</h2><button type="button" id="cancel">Close</button></div>
 <p class="small" style="margin:12px 0">Presets fill the fields below. Applying settings recalculates all sections and clears manual edits and exclusions.</p>
@@ -518,6 +534,7 @@ function setFilter(){
   select(matches(current)?current:selection[0]);
 }
 function select(r){
+  closeDetail();
   if(toeDrag)endToeDrag(false);
   current=r;editing='';pending=null;
   chart.style.cursor='';
@@ -543,12 +560,20 @@ function measurements(r){
     const tr=$('coords').insertRow();
     for(const s of ['Toe'+k.toUpperCase(),...[0,1,2].map(i=>fmt(r[k]?.[i],3)),fmt(r['d'+k])])tr.insertCell().textContent=s;
     tr.cells[0].className=k;
+    if(r.a){
+      const btn=document.createElement('button'),angle=document.createElement('span');
+      btn.textContent='Toe'+k.toUpperCase();
+      angle.textContent=angleText(r,r[k+'i']);
+      btn.append(angle);btn.title='Inspect tangent and adjust one sample at a time';
+      btn.onclick=()=>inspectToe(k.toUpperCase());
+      tr.cells[0].replaceChildren(btn);
+    }
   }
 }
 function updateHint(){
   for(const k of ['A','B'])$('pick'+k).classList.toggle('active',editing===k);
   put('hint',editing?'Click the profile to set Toe'+editing+'. Press Esc to cancel.':
-    current.a?'Drag either toe along the profile, or use Set ToeA / Set ToeB.':
+    current.a?'Drag a toe or click its angle for a 1:1 view and fine adjustment.':
     current.excluded?'Include this section to edit its toes.':'Choose a toe, then click the profile to place both points.');
 }
 $('filter').onchange=e=>{filter=e.target.value;setFilter();};
@@ -558,8 +583,8 @@ on('next',()=>select(selection[selection.indexOf(current)+1]));
 on('swap',()=>{current.flip=!current.flip;refresh();});
 on('exclude',()=>{current.excluded=!current.excluded;refresh();});
 on('reset',()=>{current.manual=null;current.flip=current.initialFlip;current.excluded=false;refresh();});
-for(const k of ['A','B'])on('pick'+k,()=>{pending=null;editing=editing===k?'':k;updateHint();drawProfile();});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&current){endToeDrag(false);editing='';pending=null;updateHint();drawProfile();}});
+for(const k of ['A','B'])on('pick'+k,()=>{closeDetail();pending=null;editing=editing===k?'':k;updateHint();drawProfile();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&current){endToeDrag(false);closeDetail();editing='';pending=null;updateHint();drawProfile();}});
 function canvasContext(id){
   const canvas=$(id),w=canvas.clientWidth,h=canvas.clientHeight,dpr=window.devicePixelRatio||1;
   canvas.width=w*dpr;canvas.height=h*dpr;
@@ -664,6 +689,87 @@ map.onpointercancel=()=>{drag=null;};
 map.onpointerleave=()=>put('hover','');
 const chart=$('profile');
 let toeDrag=null,handles=[],sampleAt;
+// Signed local slope in profile order. Use one-sided differences at the ends.
+function tangent(r,i){
+  const l=Math.max(0,i-1),h=Math.min(i+1,r.samples.length-1);
+  return Math.atan2(r.samples[h][2]-r.samples[l][2],r.chain[h]-r.chain[l]);
+}
+function angleText(r,i){
+  const deg=Number((tangent(r,i)*180/Math.PI).toFixed(1));
+  return (deg>0?'+':'')+deg.toFixed(1)+'°';
+}
+const lens=$('lens');
+let detail=null,zoomFactor=1;
+function closeDetail(){detail=null;lens.hidden=true;}
+function placeDetail(){
+  if(!detail)return;
+  const rect=chart.getBoundingClientRect(),w=lens.offsetWidth,h=lens.offsetHeight;
+  const beside=rect.left>w+24;
+  const top=beside?rect.top+(rect.height-h)/2:
+    rect.top>=h+14||rect.top>innerHeight-rect.bottom?rect.top-h-8:rect.bottom+8;
+  lens.style.left=(beside?rect.left-w-22:(innerWidth-w)/2)+'px';
+  lens.style.top=Math.max(6,Math.min(innerHeight-h-6,top))+'px';
+}
+function showDetail(k,i,preview=false){
+  const r=toeDrag?.preview||current;
+  if(!r||!r.samples[i])return closeDetail();
+  const color=k==='A'?A:B;
+  detail={k,i,preview};lens.hidden=false;
+  lens.style.setProperty('--accent',color);
+  put('lensToe','Toe'+k);put('lensAngle',angleText(r,i));
+  put('lensStation','Station '+fmt(r.chain[i],3)+' m');
+  put('lensZ','Z '+fmt(r.samples[i][2],3)+' m');
+  const {c,w,h}=canvasContext('detailPlot');
+  const cx=w/2,cy=h/2,scale=w*zoomFactor/6;
+  const x=j=>cx+(r.chain[j]-r.chain[i])*scale;
+  const y=j=>cy-(r.samples[j][2]-r.samples[i][2])*scale;
+  const grid=tick(22/scale),step=grid*scale;
+  for(let d=0;d<=Math.max(cx,cy);d+=step){
+    for(const sign of [-1,1]){
+      const offset=d*sign,col=d?'#dfebef':'#adc3cc';
+      stroke(c,[[cx+offset,0],[cx+offset,h]],col);
+      stroke(c,[[0,cy+offset],[w,cy+offset]],col);
+    }
+  }
+  let lo=i,hi=i;
+  while(lo>0&&x(lo)>0)lo--;
+  while(hi+1<r.samples.length&&x(hi)<w)hi++;
+  const points=Array.from({length:hi-lo+1},(_,j)=>[x(lo+j),y(lo+j)]);
+  stroke(c,points,ink,2);
+  for(const pt of points)circle(c,...pt,2.5,ink);
+  const a=tangent(r,i),dx=0.38*w*Math.cos(a),dy=0.38*w*Math.sin(a);
+  c.setLineDash([6,4]);stroke(c,[[cx-dx,cy+dy],[cx+dx,cy-dy]],color,2);c.setLineDash([]);
+  circle(c,cx,cy,7,color,true);circle(c,cx,cy,2,'white');
+  put('gridLabel','1:1 · '+grid+' m grid');
+  $('lessZoom').disabled=zoomFactor<=0.5;$('moreZoom').disabled=zoomFactor>=4;
+  const other=k==='A'?r.bi:r.ai;
+  for(const [id,dir] of [['stepLeft',-1],['stepRight',1]]){
+    $(''+id).disabled=!!toeDrag||preview||!r.a||i+dir<0||i+dir>=r.samples.length||i+dir===other;
+  }
+  placeDetail();
+}
+function inspectToe(k){
+  if(!current.a)return;
+  editing='';pending=null;updateHint();drawProfile();
+  showDetail(k,current[k.toLowerCase()+'i']);
+}
+function nudge(dir){
+  if(!detail||detail.preview||toeDrag||!current.a)return;
+  const {k,i}=detail,other=k==='A'?current.bi:current.ai,j=i+dir;
+  if(!current.samples[j]||j===other)return;
+  const row=current;
+  row.manual=[Math.min(j,other),Math.max(j,other)];
+  refresh();
+  if(current===row)inspectToe(k);
+}
+on('stepLeft',()=>nudge(-1));on('stepRight',()=>nudge(1));
+on('closeDetail',closeDetail);
+for(const [id,f] of [['lessZoom',0.5],['moreZoom',2]])on(id,()=>{
+  zoomFactor*=f;showDetail(detail.k,detail.i,detail.preview);
+});
+window.addEventListener('scroll',placeDetail,{passive:true});
+window.addEventListener('resize',()=>{if(detail)showDetail(detail.k,detail.i,detail.preview);});
+
 function drawProfile(){
   if(!current)return;
   const {c,w,h}=canvasContext('profile'),r=toeDrag?.preview||current,s=r.chain,z=r.samples.map(pt=>pt[2]);
@@ -694,6 +800,7 @@ function drawProfile(){
   }
   if(r.a){marker(r.ai,'A');marker(r.bi,'B');}
   if(pending)marker(pending.i,pending.k);
+  if(toeDrag)showDetail(toeDrag.k,r[toeDrag.k.toLowerCase()+'i']);
 }
 function hitToe(e){
   if(editing)return null;
@@ -725,7 +832,7 @@ function moveToe(e){
 }
 function endToeDrag(commit){
   if(!toeDrag)return;
-  const {id,preview:r}=toeDrag;
+  const {id,k,preview:r}=toeDrag,original=current;
   toeDrag=null;
   if(chart.hasPointerCapture(id))chart.releasePointerCapture(id);
   chart.style.cursor='';
@@ -735,11 +842,15 @@ function endToeDrag(commit){
   }else{
     measurements(current);updateHint();drawProfile();drawPlan();
   }
+  if(commit&&current===original)inspectToe(k);
+  else closeDetail();
 }
 chart.onpointermove=e=>{
+  if(editing&&!toeDrag){showDetail(editing,sampleAt(e.offsetX),true);return;}
   if(!toeDrag)chart.style.cursor=hitToe(e)?'grab':'';
   else if(e.pointerId===toeDrag.id)moveToe(e);
 };
+chart.onpointerleave=()=>{if(detail?.preview)closeDetail();};
 chart.onpointerup=e=>{
   if(e.pointerId!==toeDrag?.id)return;
   moveToe(e);endToeDrag(true);
@@ -758,7 +869,9 @@ chart.onclick=e=>{
   const other=pending?pending.i:editing==='A'?r.bi:r.ai;
   if(i===other){put('hint','Select two distinct positions along the profile.');return;}
   r.manual=[Math.min(i,other),Math.max(i,other)];
-  r.flip=editing==='A'?i>other:other>i;refresh();
+  const k=editing;
+  r.flip=k==='A'?i>other:other>i;refresh();
+  if(current===r)inspectToe(k);
 };
 const redraw=new ResizeObserver(()=>{if(current){drawPlan();drawProfile();}});
 redraw.observe($('mapBox'));redraw.observe($('profileBox'));
