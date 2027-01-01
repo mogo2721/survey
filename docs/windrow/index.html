@@ -741,6 +741,9 @@ function angleText(r,i){
 const lens=$('lens');
 let detail=null,zoomFactor=1;
 function closeDetail(){detail=null;lens.hidden=true;}
+document.addEventListener('pointerdown',e=>{
+  if(detail&&!toeDrag&&!lens.contains(e.target))closeDetail();
+},true);
 function placeDetail(){
   if(!detail)return;
   const rect=chart.getBoundingClientRect(),w=lens.offsetWidth,h=lens.offsetHeight;
