@@ -1,0 +1,1032 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'">
+<title>Windrow Height Audit</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#172e3c;--muted:#58707d;--line:#d7e0e4;--bg:#eff3f5;--a:#007e79;--b:#c55a1c;--blue:#2468bd;--mono:'Consolas','Liberation Mono',monospace}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 'Segoe UI',Arial,sans-serif;font-variant-numeric:tabular-nums}
+main,header>div{max-width:1580px;margin:auto;padding:0 3vw}
+header{background:#132c3b;color:white}
+header>div,.row,nav,.legend{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header>div{min-height:72px;padding-block:12px}
+h1{font-size:21px;font-weight:600;letter-spacing:-.5px;margin:0 6px 0 0}
+h2{font-size:16px;margin:0;letter-spacing:-.25px}
+p{margin:0}
+button,input,select{font:inherit;color:inherit;border:1px solid #c6d3da;border-radius:6px;background:white;min-height:35px;padding:6px 11px}
+button{font-size:13px;cursor:pointer;font-weight:600;white-space:nowrap}
+button:enabled:hover{background:#edf5f6;border-color:#819ca9}
+button:disabled{opacity:.45;cursor:default}
+button.primary{background:#08756e;border-color:#08756e;color:white}
+button.primary:hover:enabled{background:#055b57}
+header button{background:#264353;border-color:#4a6676}
+header button:enabled:hover{background:#345768}
+#downloads{position:relative;margin-left:auto}
+#downloads summary{list-style:none;cursor:pointer;background:#81e2c9;color:#103a38;border-radius:6px;padding:8px 13px;font-size:13px;font-weight:600}
+#downloads summary::-webkit-details-marker{display:none}
+#downloads summary span{margin-left:12px;display:inline-block}
+#downloads[open] summary span{transform:rotate(180deg)}
+#downloadList{position:absolute;z-index:15;right:0;top:calc(100% + 8px);width:min(244px,92vw);padding:6px;border:1px solid var(--line);border-radius:9px;background:white;color:var(--ink);box-shadow:0 8px 24px #112e4126;max-height:70vh;overflow:auto}
+#downloadList button{display:block;width:100%;text-align:left;background:white;border:0;padding:9px 12px}
+#downloadList button:enabled:hover,#downloadList button:focus-visible{background:#e5f6ef;color:#095e59}
+#downloadList div{padding:10px 12px 4px;border-top:1px solid var(--line);margin-top:4px;font-size:12px;color:var(--muted);font-weight:600}
+.grow{flex:1}
+.small,small{font-size:12px;color:var(--muted)}
+header small{color:#a9c4cd}
+#filename{font-size:17px;font-weight:600;overflow-wrap:anywhere}
+nav{margin:20px 0 16px}
+.card{border:1px solid var(--line);background:white;border-radius:10px;overflow:hidden;box-shadow:0 2px 3px #16313b05}
+.stats{display:grid;grid-template-columns:repeat(5,1fr);padding:16px 0;margin-bottom:16px}
+.stats div{border-left:1px solid var(--line);padding:0 20px}
+.stats div:first-child{border:0}
+.stats b{display:block;font-size:23px;letter-spacing:-.5px;font-weight:600}
+.stats span{color:var(--muted);font-size:13px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(510px,1.15fr);gap:16px}
+.bar,.foot{padding:14px 18px;border-bottom:1px solid var(--line)}
+.foot{border-top:1px solid var(--line);border-bottom:0}
+.legend{gap:15px;font-size:12px}
+.legend span:before{display:inline-block;vertical-align:middle;margin-right:6px;content:"";width:16px;height:3px;border-radius:2px;background:currentColor}
+#mapCard{display:flex;flex-direction:column}
+#mapBox{position:relative;flex:1;min-height:465px}
+canvas{width:100%;height:100%;display:block}
+#plan{position:absolute;inset:0;cursor:crosshair;touch-action:none}
+#mapButtons{position:absolute;right:12px;top:12px;display:flex;gap:4px}
+#mapButtons button{min-width:33px}
+#lens{position:fixed;z-index:5;width:min(374px,96vw);max-height:96vh;overflow:auto;padding:12px;border:1px solid var(--line);border-top:3px solid var(--accent);border-radius:10px;background:white;box-shadow:0 10px 32px #112e4140}
+#lens .row{gap:6px;flex-wrap:nowrap}
+#lens button{padding:3px 9px;min-height:29px}
+#lensAngle,#lensToe{color:var(--accent);font-size:16px}
+#detailPlot{height:clamp(100px,22vh,185px);background:#f7fbfc;border-radius:5px;margin:9px 0}
+#lensMeta{margin:6px 0;font:12px var(--mono);justify-content:space-between}
+#coords button{padding:1px 0;border:0;min-height:22px;font:inherit;text-decoration:underline dotted;text-underline-offset:3px}
+#coords button span{margin-left:5px;display:inline-block}
+@media(max-width:600px){#coords button span{display:block;margin:0}}
+#profileBox{height:255px;margin:4px 12px 0}
+#profile{cursor:crosshair;touch-action:none;user-select:none}
+#inspector .bar{gap:6px}
+#section{font-family:var(--mono);font-weight:bold;max-width:130px}
+#filter{font-size:12px;max-width:165px}
+#details{padding:12px 18px 0}
+
+table{border-collapse:collapse;width:100%;text-align:right;font-family:var(--mono);font-size:13px}
+th,td{padding:6px 4px;border-bottom:1px solid #edf1f4}
+th{font:12px 'Segoe UI',Arial,sans-serif;color:var(--muted)}
+td:first-child,th:first-child{text-align:left;font-weight:600}
+#edit{margin:12px 18px 16px;gap:6px}
+#edit button{padding:5px 9px;font-size:12px}
+button.active{background:#e0efff;border-color:#5284c5;color:#215eaa}
+#hint{min-height:18px;flex-basis:100%}
+footer{padding:15px 0 24px}
+dialog{border:1px solid #bdccd3;border-radius:12px;color:var(--ink);width:min(520px,94vw);padding:22px}
+dialog::backdrop{background:#071e2c80}
+ #params{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0}
+#params label{display:grid;gap:4px;font-size:13px}
+#params input{min-width:0;width:100%}
+#notice{background:#fff0d6;color:#874500;padding:10px 14px;margin:12px 0;border-radius:6px;overflow-wrap:anywhere}
+#empty{margin:7vh auto;text-align:center;padding:64px 20px;max-width:680px}
+#empty h2{font-size:24px}
+#empty p{margin:12px auto 24px}
+[hidden]{display:none!important}
+@media(max-width:970px){.layout{grid-template-columns:100%}#mapBox{min-height:390px}.stats div{padding:0 10px}.stats b{font-size:19px}}
+@media(max-width:600px){.stats{grid-template-columns:repeat(2,1fr);gap:12px}.stats div{border:0}.bar,.foot{padding:10px}.legend{gap:8px}header .grow,nav .grow{flex-basis:100%}#details{padding:10px 8px 0}table{font-size:11px}td,th{padding:4px 1px}#edit{margin:10px}#mapBox{min-height:330px}#profileBox{height:188px}.stats span{font-size:12px}}
+
+:root{--pass:#08785e;--height:#be373d;--width:#a56408;--toe:#128237;--crest:#d62431}
+.Pass,.pass{color:var(--pass)}.NC_width{color:var(--width)}.NC_height,.Error{color:var(--height)}
+.a{color:var(--toe)}.b{color:var(--crest)}
+.legend span:before{width:9px;height:9px;border-radius:50%}
+.legend .b:before{border-radius:0;clip-path:polygon(50% 0,100% 100%,0 100%)}
+.legend .line:before{width:16px;height:3px;border-radius:0}
+.legend .NC_width:before{background:#de900e}
+#measures{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:center}
+#measures strong{font-size:21px;letter-spacing:-.5px;display:block}
+#badge{padding:5px 10px;border-radius:5px;font-size:13px;font-weight:600;background:#fff2dc}
+#badge.Pass{background:#e3f5ed}#badge.NC_height,#badge.Error{background:#ffeded}
+#reason{font-size:13px;margin-top:6px}
+#chartKey{padding:6px 16px 9px;justify-content:center;gap:16px}
+#mapBox{min-height:415px}#mapButtons{top:10px;right:10px}
+#results{margin-top:16px}
+#resultScroll{overflow:auto;max-height:350px}
+#resultScroll table{min-width:805px}
+#resultScroll th{position:sticky;top:0;background:#f2f7f8;z-index:1}
+#resultScroll td,#resultScroll th{padding:9px 18px}
+#resultScroll tr:hover,#resultScroll tr.selected{background:#ebf6f5;cursor:pointer}
+#resultScroll button{min-height:0;border:0;padding:0;background:none;font:inherit;color:#086865}
+#resultScroll td:last-child{font-family:inherit;font-weight:600}
+#filename{font-size:17px}
+#profileBox{position:relative}
+#profile{position:absolute;inset:0}
+#readout{display:flex;gap:12px;align-items:center;padding:6px 12px;border-radius:6px;background:#f1f6f8}
+#readout strong{font-weight:600}
+#inspectNote{margin:0 16px 10px}
+#empty{padding:46px 16px}
+#empty svg{max-width:95%;margin-bottom:14px}
+#empty p{max-width:430px;font-size:14px}
+#empty .small{display:block;margin:16px 0 0}
+#open:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid #58a8e5}
+#intro{margin-top:10px}
+#params{grid-template-columns:repeat(2,minmax(0,1fr))}
+#params label{min-width:0}
+.planActions{display:flex;align-items:center;gap:12px;margin-left:auto;white-space:nowrap}
+#mapCard .legend{gap:10px;flex-wrap:nowrap}
+#reverseSections{color:#08756e}
+#mapCard h2{white-space:nowrap}
+@media(max-width:1180px){.planActions,#mapCard .legend{gap:6px}#mapCard .legend{font-size:11px}#reverseSections{font-size:12px;padding:5px 7px}}
+@media(max-width:430px){#mapCard .legend span:before{margin-right:3px;width:6px;height:6px}#reverseSections{font-size:11px;padding:4px}#mapCard .legend{font-size:10px}}
+@media(max-width:340px){.planActions{flex-wrap:wrap;justify-content:flex-end}}
+#limitNotes{padding:12px 14px;background:#f0f6f8;border-radius:7px;margin-bottom:16px}
+#sourceInfo,#inspectNote{overflow-wrap:anywhere}
+#resultScroll td:first-child{white-space:nowrap}
+#resultScroll td:nth-child(7){font:13px 'Segoe UI',Arial,sans-serif}
+@media(max-width:970px){#mapBox{min-height:350px}.layout{display:flex;flex-direction:column}#profileBox{height:245px}}
+@media(max-width:600px){#measures strong{font-size:17px}#badge{font-size:11px;padding:5px}#profileBox{height:215px}#chartKey{gap:9px}#mapBox{min-height:285px}#inspector .bar h2{flex-basis:100%}#filter{flex:1;min-width:0}#section{max-width:98px}.stats div:last-child{grid-column:1/-1}.stats{gap:10px}#edit{margin:10px}#logo{width:32px}header small{font-size:11px}h1{font-size:18px}#mapButtons button{min-width:30px;padding:5px 8px}#readout{flex:1}}
+</style>
+</head>
+<body>
+<header><div>
+<svg id="logo" width="38" height="38" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="9" fill="#254b59"/><path d="M5 30h6l9-21 5 1 10 20" fill="none" stroke="#79dfc7" stroke-width="3" stroke-linejoin="round"/><path d="M15 19h14" stroke="#ffb963" stroke-dasharray="3 2" stroke-width="2.5"/><g fill="white"><circle cx="11" cy="30" r="2.5"/><circle cx="20" cy="9" r="2.5"/></g></svg>
+<h1>Windrow Height Audit</h1><small>Survey Department</small><div class="grow"></div>
+<button id="open">Open sections</button>
+<details id="downloads">
+<summary>↓ &nbsp; Downloads <span aria-hidden="true">▾</span></summary>
+<div id="downloadList">
+
+<button id="summaryCSV" disabled>Audit summary CSV</button>
+<button id="ncCSV" disabled>Non-compliant sections CSV</button>
+<button id="detailCSV" disabled>Measurement details CSV</button>
+<div>Ground profiles</div>
+<button id="charts" disabled>All profile charts (ZIP)</button>
+<button id="png" disabled>Current profile PNG</button>
+<div>Survey points</div>
+<button id="startCSV" disabled>Start point ID tags CSV</button>
+<button id="toeCSV" disabled>Toe ID tags CSV</button>
+<button id="crestCSV" disabled>Crest ID tags CSV</button>
+<button id="cad" disabled>Points and widths DXF</button>
+</div>
+</details>
+</div></header>
+<main>
+<input type="file" id="sectionsFile" accept=".csv,text/csv" hidden>
+<div id="notice" role="status" hidden></div>
+<section id="empty" class="card">
+<svg width="320" viewBox="0 0 320 108" aria-hidden="true">
+<path stroke="#e0e8ec" fill="none" d="M0 22H320M0 48H320M0 74H320M0 100H320M40 0V107M100 0V107M160 0V107M220 0V107M280 0V107"/>
+<path fill="none" stroke-width="3" stroke="#4a6fa5" d="M8 84L44 82 79 86 96 79 122 53 143 25 159 16 181 18 192 28 213 48 250 67 279 84 314 99"/>
+<path stroke="#e6960b" stroke-width="3" stroke-dasharray="6 4" d="M132 40H205"/>
+<circle cx="79" cy="86" r="6" fill="green"/><path fill="red" d="M159 7l8 15h-16Z"/>
+</svg>
+<h2 id="welcome">Open windrow cross sections</h2>
+<p>Choose a CSV with section ID, vertex number and X, Y, Z coordinates in metres. Start each profile on the road side.</p>
+<button id="browse" class="primary">Choose CSV</button>
+<small class="small">Files are processed locally in your browser.</small>
+</section>
+<div id="workspace" hidden>
+<nav><div class="grow"><div id="filename"></div><div id="sourceInfo" class="small"></div></div>
+<div id="readout"><span class="small">Target height</span><strong id="targetValue"></strong><span class="small">Min. width</span><strong id="minValue"></strong></div>
+<button id="settings">Audit settings</button></nav>
+<section class="card stats">
+<div><span>Sections</span><b id="count"></b></div><div><span>Pass rate</span><b id="rate"></b></div>
+<div><span>Passed</span><b class="Pass" id="passes"></b></div><div><span>Height NC</span><b class="NC_height" id="short"></b></div><div><span>Width NC</span><b class="NC_width" id="thin"></b></div>
+</section>
+<div class="layout">
+<section class="card" id="mapCard">
+<div class="bar row"><h2 class="grow">Windrow plan</h2><div class="planActions"><div class="legend"><span class="Pass">Pass</span><span class="NC_height">Height NC</span><span class="NC_width">Width NC</span></div><button id="reverseSections" title="Reverse all highlighted sections in the active filter">Reverse sections</button></div></div>
+<div id="mapBox"><canvas id="plan" aria-label="Plan view of cross sections by audit result"></canvas>
+<div id="mapButtons"><button id="zoomIn" title="Zoom in">+</button><button id="zoomOut" title="Zoom out">−</button><button id="fit">Fit</button><button id="locate">Locate</button></div></div>
+<div class="foot row small"><span class="grow">Click a section to inspect · Scroll to zoom · Drag to pan</span><span id="hover"></span></div>
+</section>
+<section class="card" id="inspector">
+<div class="bar row"><h2 class="grow">Section</h2>
+<select id="filter" aria-label="Filter sections"></select><button id="prev" aria-label="Previous section">‹</button><select id="section" aria-label="Section ID"></select><button id="next" aria-label="Next section">›</button></div>
+
+<div id="details"><div id="measures"><div><small>Windrow height</small><strong id="height"></strong></div>
+<div><small id="widthLabel">Width</small><strong id="width"></strong></div><span id="badge"></span></div>
+<div id="reason"></div></div>
+<div id="profileBox"><canvas id="profile" aria-label="Windrow profile with draggable toe and crest" aria-describedby="hint"></canvas></div>
+<div class="legend" id="chartKey"><span class="line" style="color:#4a6fa5">Ground</span><span class="a">Toe</span><span class="b">Crest</span><span id="level" class="line NC_width"></span></div>
+<div style="margin:0 12px;overflow:auto"><table><thead><tr><th>Point / tangent</th><th>Chainage</th><th>X</th><th>Y</th><th>Z</th></tr></thead><tbody id="coords"></tbody></table></div>
+<div id="edit" class="row"><button id="pickA" class="a">Set toe</button><button id="pickB" class="b">Set crest</button><button id="reverse">Reverse profile</button><button id="reset">Reset section</button><span id="hint" class="small"></span></div>
+<div class="small" id="inspectNote"></div>
+</section>
+</div>
+<section class="card" id="results">
+<div class="bar row"><h2 class="grow">Section results</h2><small id="matchCount"></small><button id="onlyNC">Non-compliant only</button></div>
+<div id="resultScroll"><table><thead><tr><th>Section</th><th>Height (m)</th><th>Width (m)</th><th>Toe RL (m)</th><th>Crest RL (m)</th><th>Target RL (m)</th><th>Selection</th><th>Result</th></tr></thead><tbody id="resultsBody"></tbody></table></div>
+</section>
+<footer class="small" id="notes"></footer>
+</div>
+</main>
+<aside id="lens" hidden aria-label="Profile detail">
+<div class="row"><strong id="lensToe"></strong><span class="small">Tangent</span><strong id="lensAngle" class="grow"></strong>
+<button id="lessZoom" aria-label="Zoom out of detail">−</button><button id="moreZoom" aria-label="Zoom into detail">+</button><button id="closeDetail" aria-label="Close detail">×</button></div>
+<div class="row" id="lensMeta"><span id="lensStation"></span><span id="lensZ"></span></div>
+<canvas id="detailPlot" aria-label="Local profile with equal horizontal and vertical scales and a dashed tangent"></canvas>
+<div class="row small"><span class="grow" id="gridLabel"></span>One vertex<button id="stepLeft" aria-label="Move one vertex left">←</button><button id="stepRight" aria-label="Move one vertex right">→</button></div>
+</aside>
+<dialog id="chartProgress" aria-labelledby="chartTitle">
+<div class="row"><h2 id="chartTitle" class="grow">Exporting ground profiles</h2><button id="cancelCharts">Cancel</button></div>
+<progress id="chartBar" style="width:100%;margin:18px 0 6px;accent-color:var(--a)" aria-label="Chart export progress"></progress>
+<p id="chartStatus" class="small"></p>
+</dialog>
+
+<dialog id="config"><form id="form">
+<div class="row"><h2 class="grow">Audit settings</h2><button type="button" id="cancel">Close</button></div>
+<p class="small" id="intro">Changes recalculate all sections and retain manual picks.</p>
+<div id="params"><label>Height above toe (m)<input id="ht" type="number" min="0" step="any" required></label>
+<label>Minimum width (m)<input id="min" type="number" min="0" step="any" required></label></div>
+<div class="small" id="limitNotes">Height is the crest elevation minus the toe elevation. Width is the longest plan distance between rising and falling crossings on opposite sides of the crest at the target elevation. This can span dips. A missing crossing counts as width NC if the height target is met.</div>
+<div class="row"><button type="button" id="defaults">Restore defaults</button><span class="grow"></span><button class="primary" type="submit">Apply settings</button></div>
+</form></dialog>
+<script>
+'use strict';
+const header = ['ID','*Vertex Number','*X-Coordinate','*Y-Coordinate','*Z-Coordinate'];
+const distance = (a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
+const xy = (a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+function fields(line) {
+  if (!line.includes('"')) return line.split(',');
+  const row=[]; let field='', quote=false;
+  for(let i=0;i<line.length;i++){
+    const c=line[i];
+    if(c==='"'){
+      if(quote && line[i+1]==='"'){field+='"';i++;}
+      else quote=!quote;
+    } else if(c===','&&!quote){row.push(field);field='';}
+    else field+=c;
+  }
+  if(quote) throw Error('Unclosed CSV quote. Each vertex must be on one line.');
+  return [...row,field];
+}
+// Some CAD exports restart numbering for each fragment of the same ID.
+// Only reconnect fragments with a unique matching 3D endpoint within 1 cm.
+function assemble(id,rows){
+  const ordered=rows.slice().sort((a,b)=>a.n-b.n);
+  if(!ordered.some((r,i)=>i&&r.n===ordered[i-1].n))return {pts:ordered.map(r=>r.xyz)};
+  const parts=[];
+  for(const [i,r] of rows.entries()){
+    if(!i||r.n<=rows[i-1].n)parts.push([]);
+    parts.at(-1).push(r.xyz);
+  }
+  const fail=()=>{throw Error('Repeated numbering in '+id+'. Check that its pieces are ordered and meet within 0.01 m, or assign distinct IDs.');};
+  if(parts.some(a=>a.length<2)||parts.length>1000)fail();
+  parts.sort((a,b)=>b.length-a.length);
+  let pts=parts.shift();
+  while(parts.length){
+    const hits=[[],[]];
+    parts.forEach((part,k)=>{
+      for(const end of [0,1])for(const side of [0,1]){
+        if(distance(pts.at(-end),part.at(-side))<=0.01)hits[end].push({k,side});
+      }
+    });
+    if(hits.some(h=>h.length>1)||(!hits[0].length&&!hits[1].length))fail();
+    const end=hits[0].length?0:1, {k,side}=hits[end][0];
+    const [part]=parts.splice(k,1);
+    if(side===end)part.reverse();
+    pts=end?pts.concat(part):part.concat(pts);
+  }
+  return {pts,stitched:true};
+}
+function readCSV(text){
+  const lines=text.trim().split(/\r\n?|\n/);
+  const cols=fields(lines[0]).map(s=>s.toLowerCase().replace(/[\s*_-]/g,''));
+  function find(...names){
+    let i=cols.findIndex(s=>names.includes(s));
+    if(i<0)i=cols.findIndex(s=>s.startsWith(names.at(-1)));
+    if(i<0) throw Error('Expected columns '+header.join(', ')+'.');
+    return i;
+  }
+  const idCol=find('id','crosssectionid'), indices=[find('vertexnumber','vertexno','vertex'),
+    find('xcoordinate','x'),find('ycoordinate','y'),find('zcoordinate','z')];
+  const groups=new Map();
+  for(let i=1;i<lines.length;i++){
+    if(!lines[i].trim())continue;
+    const values=fields(lines[i]), id=values[idCol]?.trim();
+    if(!id) throw Error('Missing ID on row '+(i+1)+'.');
+    const [n,...xyz]=indices.map(k=>values[k]?.trim()?Number(values[k]):NaN);
+    if(![n,...xyz].every(Number.isFinite))throw Error('Missing or invalid number on row '+(i+1)+' ('+id+').');
+    if(!groups.has(id))groups.set(id,[]);
+    groups.get(id).push({n,xyz});
+  }
+  if(!groups.size)throw Error('The CSV contains no vertices.');
+  const sort=new Intl.Collator('en',{numeric:true});
+  return Array.from(groups,([id,rows])=>{
+    const {pts,stitched}=assemble(id,rows);
+    return {id,pts,stitched};
+  }).sort((a,b)=>sort.compare(a.id,b.id));
+}
+function csv(rows){
+  return rows.map(row=>row.map(x=>{
+    const s=String(x??'');
+    return /[,"\r\n]/.test(s)?'"'+s.replaceAll('"','""')+'"':s;
+  }).join(',')).join('\r\n')+'\r\n';
+}
+// Same vertex order and first-extremum tie rules as windrow_batch_app.py.
+function prepare(section,reverse=false){
+  const samples=reverse?section.pts.slice().reverse():section.pts;
+  const chain=[0];
+  let crest=0,toe=0;
+  for(let i=1;i<samples.length;i++){
+    chain.push(chain[i-1]+xy(samples[i-1],samples[i]));
+    if(samples[i][2]>samples[crest][2])crest=i;
+  }
+  for(let i=1;i<=crest;i++)if(samples[i][2]<samples[toe][2])toe=i;
+  return {...section,samples,chain,reverse,auto:[toe,crest],manual:null};
+}
+// Collect the outer faces of each above-target portion on either side of the crest.
+function spans(r,ai,bi,level){
+  const left=[],right=[];
+  for(let j=ai;j<r.samples.length-1;j++){
+    const a=r.samples[j],b=r.samples[j+1];
+    if(a[2]===b[2])continue;
+    if(j<bi ? !(a[2]<=level&&level<=b[2]) : !(b[2]<=level&&level<=a[2]))continue;
+    const f=(level-a[2])/(b[2]-a[2]);
+    (j<bi?left:right).push({point:[a[0]+f*(b[0]-a[0]),a[1]+f*(b[1]-a[1]),level],
+      s:r.chain[j]+f*(r.chain[j+1]-r.chain[j]),j});
+  }
+  // A curved profile can have a different longest chord and longest chainage span.
+  let rise=left.at(-1)??null,fall=right[0]??null,width=null,dip=false;
+  for(const l of left)for(const h of right){
+    const d=xy(l.point,h.point);
+    if(width===null||d>width){width=d;rise=l;fall=h;}
+  }
+  if(width!==null)for(let i=rise.j+1;i<=fall.j;i++){
+    if(r.samples[i][2]<level){dip=true;break;}
+  }
+  return {rise,fall,width,dip};
+}
+function measure(r,target=1.8,minWidth=1){
+  if(![target,minWidth].every(n=>Number.isFinite(n)&&n>0))throw Error('Enter positive limits in metres.');
+  const [ai,bi]=r.manual||r.auto;
+  const a=r.samples[ai],b=r.samples[bi];
+  if(r.samples.length<2){
+    return Object.assign(r,{ai,bi,a:null,b:null,height:null,width:null,level:null,rise:null,fall:null,dip:false,status:'Error'});
+  }
+  if(!a||!b||ai>bi)throw Error('The toe must occur at or before the crest.');
+  const height=b[2]-a[2],level=a[2]+target;
+  const {rise,fall,width,dip}=height<target
+    ? {rise:null,fall:null,width:null,dip:false} : spans(r,ai,bi,level);
+  const status=height<target?'NC_height':width===null||width<minWidth?'NC_width':'Pass';
+  return Object.assign(r,{ai,bi,a,b,height,level,rise,fall,width,dip,status});
+}
+function nonCompliant(r){return r.status==='NC_height'||r.status==='NC_width';}
+function summary(data){
+  const num=v=>v==null?'':v.toFixed(4);
+  return csv([['ID','Height_m','Width_m','ToeZ_m','CrestZ_m','First_X','First_Y','First_Z','Notes'],
+    ...data.map(r=>[r.id,num(r.height),num(r.width),num(r.a?.[2]),num(r.b?.[2]),...r.samples[0].map(num),
+      r.status==='Error'?'ERROR: fewer than 2 vertices':r.status])]);
+}
+function pointsCSV(data,k){
+  const point=r=>k==='start'?r.samples[0]:r[k];
+  const num=v=>v==null?'':v.toFixed(4);
+  return csv([['ID','Height','Width','Result','X','Y','Z'],
+    ...data.filter(point).map(r=>[r.id,num(r.height),num(r.width),r.status,...point(r)])]);
+}
+function detailCSV(data,target,minWidth){
+  const columns=['ID','Status','TargetHeight_m','MinWidth_m','Height_m','Width_m','Level_m',
+    'Toe_X','Toe_Y','Toe_Z','Crest_X','Crest_Y','Crest_Z','Rise_X','Rise_Y','Rise_Z','Fall_X','Fall_Y','Fall_Z',
+    'ToeChainage_m','CrestChainage_m','Selection','Direction','JoinedFragments'];
+  const blank=['','',''];
+  return csv([columns,...data.map(r=>[r.id,r.status,target,minWidth,r.height,r.width,r.level,
+    ...(r.a||blank),...(r.b||blank),...(r.rise?.point||blank),...(r.fall?.point||blank),
+    r.a?r.chain[r.ai]:'',r.b?r.chain[r.bi]:'',r.manual?'Manual':'Auto',r.reverse?'Reversed':'Original',r.stitched?'Yes':'No'])]);
+}
+if(typeof module!=='undefined')module.exports={readCSV,prepare,measure,summary,nonCompliant,pointsCSV,detailCSV};
+
+</script>
+<script>
+function dxfDocument(layers,writeEntities){
+  const out=[], add=(...v)=>out.push(...v);
+  add(0,'SECTION',2,'HEADER',9,'$ACADVER',1,'AC1009',0,'ENDSEC',0,'SECTION',2,'TABLES',0,'TABLE',2,'LAYER',70,layers.length+1);
+  for(const [name,color] of [['0',7],...layers])add(0,'LAYER',2,name,70,0,62,color,6,'CONTINUOUS');
+  add(0,'ENDTAB',0,'TABLE',2,'APPID',70,1,0,'APPID',2,'WINDROWAUDIT',70,0,0,'ENDTAB',0,'ENDSEC',0,'SECTION',2,'ENTITIES');
+  writeEntities(add);
+  add(0,'ENDSEC',0,'EOF');
+  return out.join('\r\n')+'\r\n';
+}
+// The width is a horizontal chord at the specified elevation.
+function windrowDXF(data){
+  const layers=[['PASS',3],['NC_HEIGHT',1],['NC_WIDTH',2]];
+  return dxfDocument(layers,add=>{
+    for(const r of data){
+      if(!r.a)continue;
+      const [layer,color]=layers[r.status==='Pass'?0:r.status==='NC_height'?1:2];
+      function entity(type,kind,p,q){
+        add(0,type,8,layer,62,color,10,p[0],20,p[1],30,p[2]);
+        if(q)add(11,q[0],21,q[1],31,q[2]);
+        add(1001,'WINDROWAUDIT',1000,r.id,1000,kind,1040,r.height);
+        if(r.width!=null)add(1040,r.width);
+      }
+      entity('POINT','Toe',r.a);
+      entity('POINT','Crest',r.b);
+      if(r.width>0)entity('LINE','Width',r.rise.point,r.fall.point);
+    }
+  });
+}
+
+'use strict';
+const $=id=>document.getElementById(id), on=(id,fn)=>$(id).onclick=fn,put=(id,text)=>$(id).textContent=text;
+const A='#087e26',B='#df1925',blue='#2468bd',ink='#203b4c',muted='#617985';
+const statusName={Pass:'Pass',NC_height:'Height NC',NC_width:'Width NC',Error:'Error'};
+const colors={Pass:'#078368',NC_height:'#d33d45',NC_width:'#df950d',Error:'#657585'};
+const fmt=(v,n=3)=>v==null?'—':v.toFixed(n), metres=v=>v==null?'—':fmt(v)+' m';
+const view={x:0,y:0,scale:1};
+let filename='',rows=[],current=null,target=1.8,minWidth=1,selection=[],filter='',editing='';
+function notice(message=''){$('notice').hidden=!message;put('notice',message);}
+function install(data,name){
+  const next=readCSV(data).map(section=>measure(prepare(section),target,minWidth));
+  rows=next;filename=name;current=rows[0];filter='';
+  $('empty').hidden=true;$('workspace').hidden=false;notice();refresh();fit();
+}
+function modified(r){return !!r.manual||r.reverse;}
+function matches(r,value=filter){
+  switch(value){
+    case '':return true;
+    case 'NC':return nonCompliant(r);
+    case 'Edited':return modified(r);
+    case 'Joined':return !!r.stitched;
+    case 'Dip':return r.dip;
+    case 'Missing':return r.status==='NC_width'&&r.width===null;
+    default:return r.status===value;
+  }
+}
+function refresh(){
+  const count=v=>rows.filter(r=>matches(r,v)).length;
+  const passes=count('Pass'),errors=count('Error'),total=rows.length-errors;
+  put('filename',filename);
+  put('sourceInfo',rows.reduce((s,r)=>s+r.samples.length,0).toLocaleString('en')+' vertices · '+count('NC')+' non-compliant · '+count('Edited')+' edited'+(errors?' · '+errors+' errors':''));
+  put('count',rows.length);put('passes',passes);put('rate',total?fmt(100*passes/total,1)+'%':'—');
+  put('short',count('NC_height'));put('thin',count('NC_width'));
+  put('targetValue',target+' m');put('minValue',minWidth+' m');
+  const options=[['','All sections'],['NC','Non-compliant'],...Object.entries(statusName),['Dip','Width spans dip'],['Missing','Missing crossing'],['Edited','Edited'],['Joined','Joined pieces']];
+  $('filter').replaceChildren(...options.map(([id,title])=>{
+    const n=count(id),el=new Option(title+' ('+n+')',id);el.disabled=!n;return el;
+  }));
+  for(const button of $('downloadList').querySelectorAll('button'))button.disabled=false;
+  for(const id of ['toeCSV','crestCSV','cad'])$(id).disabled=!total;
+  $('onlyNC').disabled=!count('NC');
+  const joined=rows.filter(r=>r.stitched);
+  put('notes',[
+    joined.length?'Joined profile pieces with matching endpoints in '+joined.map(r=>r.id).join(', ')+'.':'',
+    errors?errors+' invalid sections excluded from the pass rate.':'',
+    'NC means non-compliant. Check that each section starts on the road side. Filters affect review only. Export edits before closing this page.'
+  ].join(' '));
+  if(!matches(current))filter='';
+  selectFilter();
+}
+function selectFilter(){
+  selection=rows.filter(r=>matches(r));
+  if(!selection.length){filter='';selection=rows;}
+  $('filter').value=filter;
+  $('section').replaceChildren(...selection.map((r,i)=>new Option(r.id,i)));
+  const eligible=selection.filter(r=>r.a).length;
+  put('reverseSections','Reverse sections ('+eligible+')');
+  $('reverseSections').disabled=!eligible;
+  put('matchCount',selection.length+' of '+rows.length);
+  put('onlyNC',filter==='NC'?'Show all':'Non-compliant only');
+  const body=$('resultsBody');body.replaceChildren();
+  for(const r of selection){
+    const tr=body.insertRow(),btn=document.createElement('button');
+    btn.textContent=r.id;tr.insertCell().append(btn);
+    for(const n of [r.height,r.width,r.a?.[2],r.b?.[2],r.level])tr.insertCell().textContent=fmt(n);
+    tr.insertCell().textContent=[r.manual?'Manual':'Auto',r.reverse?'Reversed':'',r.stitched?'Joined':''].filter(Boolean).join(' · ');
+    const status=tr.insertCell();status.textContent=statusName[r.status];status.className=r.status;
+    tr.onclick=()=>{select(r);$('inspector').scrollIntoView({block:'nearest'});};
+  }
+  select(matches(current)?current:selection[0]);
+}
+function select(r){
+  if(!matches(r)){filter='';current=r;selectFilter();return;}
+  endDrag(false);closeDetail();current=r;editing='';chart.style.cursor='';
+  const i=selection.indexOf(r);$('section').value=i;
+  $('prev').disabled=i<=0;$('next').disabled=i>=selection.length-1;
+  $('resultsBody').querySelector('.selected')?.classList.remove('selected');
+  $('resultsBody').rows[i].classList.add('selected');
+  $('reset').disabled=!modified(r);
+  for(const k of ['pickA','pickB','reverse'])$(k).disabled=!r.a;
+  put('inspectNote',[r.reverse?'Reversed profile':'',r.manual?'Manual picks':'',r.stitched?'Joined at matching endpoints':'',
+    r.a&&r.bi===0?'Crest at first vertex. Check profile direction.':''].filter(Boolean).join(' · '));
+  updateHint();measurements(r);drawProfile();
+  const [x,y]=pixel(position(r));
+  if(x<0||y<0||x>map.clientWidth||y>map.clientHeight)center();
+  drawPlan();
+}
+function measurements(r){
+  put('height',metres(r.height));put('width',metres(r.width));put('widthLabel','Width at '+target+' m');
+  put('badge',statusName[r.status]);$('badge').className=r.status;
+  put('level','Width at '+target+' m');$('level').hidden=r.width==null;
+  let reason='Both height and width meet the audit limits.';
+  if(!r.a)reason='Fewer than two vertices. Check the source profile.';
+  else if(r.status==='NC_height')reason=metres(target-r.height)+' below target height. Width not evaluated.';
+  else if(r.width===null)reason='Missing '+(!r.rise?'rising':'falling')+' crossing at RL '+metres(r.level)+'. Check the profile extent.';
+  else if(r.status==='NC_width')reason=metres(minWidth-r.width)+' below minimum width.';
+  if(r.dip)reason+=' Width spans a dip below the target level. Check both outer faces.';
+  put('reason',reason);$('reason').className=r.status;
+  const body=$('coords');body.replaceChildren();
+  for(const [k,name,pt,i] of [['A','Toe',r.a,r.ai],['B','Crest',r.b,r.bi]]){
+    const tr=body.insertRow(),cell=tr.insertCell();cell.className=k.toLowerCase();
+    if(pt){
+      const btn=document.createElement('button'),angle=document.createElement('span');
+      angle.textContent=angleText(r,i);btn.textContent=name;btn.append(angle);
+      btn.title='Inspect '+name.toLowerCase()+' at 1:1 scale';btn.onclick=()=>inspectToe(k);cell.append(btn);
+    }else cell.textContent=name;
+    for(const v of [pt?r.chain[i]:null,...(pt||[null,null,null])])tr.insertCell().textContent=fmt(v);
+  }
+}
+function updateHint(){
+  for(const k of ['A','B'])$('pick'+k).classList.toggle('active',editing===k);
+  put('hint',editing?'Click a vertex to set the '+(editing==='A'?'toe':'crest')+'. Esc cancels.':
+    current.a?'Drag a marker or click its angle for 1:1 detail and fine adjustment.':'Check the input vertices.');
+}
+$('filter').onchange=e=>{filter=e.target.value;selectFilter();};
+$('section').onchange=e=>select(selection[+e.target.value]);
+on('prev',()=>select(selection[selection.indexOf(current)-1]));
+on('next',()=>select(selection[selection.indexOf(current)+1]));
+on('onlyNC',()=>{filter=filter==='NC'?'':'NC';selectFilter();});
+function changeDirection(r,reverse){
+  Object.assign(r,prepare({id:r.id,pts:r.pts,stitched:r.stitched},reverse));
+  measure(r,target,minWidth);
+}
+function setDirection(reverse){
+  changeDirection(current,reverse);
+  refresh();
+}
+on('reverseSections',()=>{
+  const batch=selection.filter(r=>r.a);
+  const edits=batch.filter(r=>r.manual).length;
+  const scope=$('filter').selectedOptions[0].textContent;
+  const warning=edits?' Manual picks will be replaced on '+edits+' section(s).':'';
+  if(!batch.length||!confirm('Reverse '+batch.length+' highlighted section(s) and recalculate the audit?\nFilter: '+scope+warning))return;
+  for(const r of batch)changeDirection(r,!r.reverse);
+  refresh();
+});
+on('reverse',()=>{if(!current.manual||confirm('Reverse this section and replace its manual picks?'))setDirection(!current.reverse);});
+on('reset',()=>setDirection(false));
+for(const k of ['A','B'])on('pick'+k,()=>{closeDetail();editing=editing===k?'':k;updateHint();drawProfile();});
+function settings(h,w){$('ht').value=h;$('min').value=w;}
+on('settings',()=>{closeDetail();settings(target,minWidth);$('config').showModal();});
+on('cancel',()=>$('config').close());on('defaults',()=>settings(1.8,1));
+$('form').onsubmit=e=>{
+  e.preventDefault();
+  const h=$('ht').valueAsNumber,w=$('min').valueAsNumber;
+  if(!(h>0&&w>0)){alert('Both limits must be positive.');return;}
+  target=h;minWidth=w;
+  for(const r of rows)measure(r,h,w);
+  $('config').close();refresh();
+};
+for(const id of ['open','browse'])on(id,()=>$('sectionsFile').click());
+$('sectionsFile').onchange=async e=>{
+  const file=e.target.files[0];e.target.value='';
+  if(!file||rows.some(modified)&&!confirm('Replace this survey and discard manual changes?'))return;
+  notice('Reading '+file.name+'…');
+  try{install(await file.text(),file.name);}
+  catch(err){notice(err.message+(rows.length?' Previous survey remains open.':''));}
+};
+function save(suffix,content){
+  const link=document.createElement('a');
+  link.download=filename.replace(/\.csv$/i,'')+suffix;
+  const blob=content instanceof Blob?content:new Blob([content],{type:suffix.endsWith('.csv')?'text/csv;charset=utf-8':'application/dxf'});
+  link.href=URL.createObjectURL(blob);link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+}
+on('summaryCSV',()=>save('_windrow_summary.csv',summary(rows)));
+on('ncCSV',()=>save('_none_compliance_sections.csv',summary(rows.filter(nonCompliant))));
+on('detailCSV',()=>save('_measurements.csv',detailCSV(rows,target,minWidth)));
+on('startCSV',()=>save('_start_points.csv',pointsCSV(rows,'start')));
+on('toeCSV',()=>save('_toe_points.csv',pointsCSV(rows,'a')));
+on('crestCSV',()=>save('_crest_points.csv',pointsCSV(rows,'b')));
+on('cad',()=>save('_windrow.dxf',windrowDXF(rows)));
+on('png',()=>{
+  const canvas=document.createElement('canvas'),r=current;
+  canvas.width=1350;canvas.height=675;profileChart(canvas,r);
+  canvas.toBlob(blob=>blob?save('_'+r.id.replace(/[^a-z0-9_-]/gi,'_')+'.png',blob):notice('Chart export failed.'));
+});
+async function example(b64,name){
+  try{
+    const bytes=Uint8Array.from(atob(b64),c=>c.charCodeAt(0));
+    const text=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+    install(text,name);
+  }catch(e){notice('Unable to open the example. Choose a section CSV. '+e.message);}
+}
+const downloads=$('downloads');
+function closeDownloads(){
+  downloads.open=false;
+  downloads.querySelector('summary').focus({preventScroll:true});
+}
+document.addEventListener('click',e=>{
+  if(!downloads.contains(e.target))downloads.open=false;
+});
+downloads.addEventListener('focusout',e=>{
+  if(e.relatedTarget&&!downloads.contains(e.relatedTarget))downloads.open=false;
+});
+$('downloadList').addEventListener('click',e=>{if(e.target.closest('button'))closeDownloads();});
+document.addEventListener('keydown',e=>{
+  if($('chartProgress').open)return;
+  if(e.key==='Escape'&&downloads.open)return closeDownloads();
+  if(e.key==='Escape'&&current){endDrag(false);closeDetail();editing='';updateHint();drawProfile();}});
+
+function canvasContext(id){
+  const canvas=$(id),w=canvas.clientWidth,h=canvas.clientHeight,dpr=window.devicePixelRatio||1;
+  canvas.width=w*dpr;canvas.height=h*dpr;
+  const c=canvas.getContext('2d');c.scale(dpr,dpr);c.font='11px Segoe UI, Arial';c.lineJoin='round';c.lineCap='round';
+  return {c,w,h};
+}
+function stroke(c,pts,color,width=1){
+  c.beginPath();for(const [i,v] of pts.entries())i?c.lineTo(...v):c.moveTo(...v);
+  c.lineWidth=width;c.strokeStyle=color;c.stroke();
+}
+function circle(c,x,y,r,color,border=false){
+  c.beginPath();c.arc(x,y,r,0,2*Math.PI);c.fillStyle=color;c.fill();
+  if(border){c.strokeStyle='white';c.lineWidth=1.5;c.stroke();}
+}
+function label(c,text,x,y,color=muted,align='left'){
+  c.textAlign=align;c.fillStyle=color;c.fillText(text,x,y);
+}
+function tick(v){
+  const u=10**Math.floor(Math.log10(v||1));return [1,2,5,10].find(n=>n*u>=v)*u;
+}
+const position=r=>r.b||r.samples[0];
+function pixel(p){return [$( 'plan').clientWidth/2+(p[0]-view.x)*view.scale,$('plan').clientHeight/2-(p[1]-view.y)*view.scale];}
+function fit(){
+  const pts=rows.flatMap(r=>r.samples);
+  const bounds=[0,1].map(k=>pts.reduce(([a,b],p)=>[Math.min(a,p[k]),Math.max(b,p[k])],[Infinity,-Infinity]));
+  [view.x,view.y]=bounds.map(([a,b])=>(a+b)/2);
+  const canvas=$('plan');
+  view.scale=Math.max(1e-6,Math.min(...bounds.map(([a,b],k)=>((k?canvas.clientHeight:canvas.clientWidth)-108)/Math.max(1,b-a))));
+  drawPlan();
+}
+function center(){[view.x,view.y]=position(current);}
+function zoom(f,x=$('plan').clientWidth/2,y=$('plan').clientHeight/2){
+  const old=view.scale;view.scale=Math.min(1000,Math.max(1e-6,old*f));
+  view.x+=(x-$('plan').clientWidth/2)*(1/old-1/view.scale);view.y-=(y-$('plan').clientHeight/2)*(1/old-1/view.scale);drawPlan();
+}
+on('fit',fit);on('locate',()=>{center();view.scale=Math.min($('plan').clientWidth,$('plan').clientHeight)/85;drawPlan();});
+on('zoomIn',()=>zoom(1.6));on('zoomOut',()=>zoom(1/1.6));
+function drawPlan(){
+  if(!current)return;
+  const {c,w,h}=canvasContext('plan'),step=tick(60/view.scale),spacing=step*view.scale;
+  c.fillStyle='#f8fbfb';c.fillRect(0,0,w,h);
+  const origin=pixel([0,0]);
+  for(let x=origin[0]%spacing;x<w;x+=spacing)stroke(c,[[x,0],[x,h]],'#e3ebee');
+  for(let y=origin[1]%spacing;y<h;y+=spacing)stroke(c,[[0,y],[w,y]],'#e3ebee');
+
+  const active=toeDrag?.preview||current;
+  c.globalAlpha=0.55;
+  for(const r of rows){
+    if(r===current)continue;
+    c.globalAlpha=matches(r) ? .85 : .18;
+    const path=r.samples.map(p=>[w/2+(p[0]-view.x)*view.scale,h/2-(p[1]-view.y)*view.scale]);
+    stroke(c,path,colors[r.status],1.6);
+  }
+  c.globalAlpha=1;
+  for(const r of rows)if(r!==current&&matches(r))circle(c,...pixel(position(r)),3.1,colors[r.status],true);
+  const [x,y]=pixel(position(active));
+  stroke(c,active.samples.map(pixel),blue,3.4);
+  if(active.a)circle(c,...pixel(active.a),4,A,true);
+  circle(c,x,y,5,blue,true);
+  const t=current.id,tw=c.measureText(t).width+16;
+  const left=x+tw+12>w?x-12-tw:x+12;
+  const controls=$('mapButtons');
+  const top=y<30||left+tw>controls.offsetLeft-4&&y<controls.offsetTop+controls.offsetHeight+32
+    ? Math.max(y+7,controls.offsetTop+controls.offsetHeight+4) : y-27;
+  c.fillStyle=ink;c.beginPath();c.roundRect(left,top,tw,22,4);c.fill();label(c,t,left+8,top+15,'white');
+  c.fillStyle=ink;c.beginPath();c.moveTo(26,31);c.lineTo(20,46);c.lineTo(26,42);c.lineTo(32,46);c.fill();
+  label(c,'N',26,24,ink,'center');
+  stroke(c,[[18,h-22],[18,h-17],[18+spacing,h-17],[18+spacing,h-22]],ink,1.5);
+  label(c,Number(step.toPrecision(6))+' m',18,h-27,ink);
+}
+let drag;
+const map=$('plan');
+map.addEventListener('wheel',e=>{e.preventDefault();zoom(e.deltaY<0?1.22:1/1.22,e.offsetX,e.offsetY);},{passive:false});
+map.onpointerdown=e=>{map.setPointerCapture(e.pointerId);drag={x:e.offsetX,y:e.offsetY,vx:view.x,vy:view.y};};
+
+function nearest(x,y){
+  let best=19,result=null;
+  const w=map.clientWidth,h=map.clientHeight;
+  for(const r of rows){
+    let [ax,ay]=pixel(r.samples[0]);
+    let dist=Math.hypot(ax-x,ay-y);
+    for(let i=1;i<r.samples.length;i++){
+      const p=r.samples[i],bx=w/2+(p[0]-view.x)*view.scale,by=h/2-(p[1]-view.y)*view.scale;
+      const dx=bx-ax,dy=by-ay,t=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy||1)));
+      dist=Math.min(dist,Math.hypot(ax+dx*t-x,ay+dy*t-y));ax=bx;ay=by;
+    }
+    if(dist<best){best=dist;result=r;}
+  }
+  return result;
+}
+map.onpointermove=e=>{
+  if(drag){
+    view.x=drag.vx-(e.offsetX-drag.x)/view.scale;view.y=drag.vy+(e.offsetY-drag.y)/view.scale;drawPlan();
+  }else put('hover',nearest(e.offsetX,e.offsetY)?.id||'');
+};
+map.onpointerup=e=>{
+  if(drag&&Math.hypot(e.offsetX-drag.x,e.offsetY-drag.y)<4){
+    const r=nearest(e.offsetX,e.offsetY);if(r)select(r);
+  }
+  drag=null;
+};
+map.onpointercancel=()=>{drag=null;};
+map.onpointerleave=()=>put('hover','');
+const chart=$('profile');
+let toeDrag=null,handles=[],sampleAt;
+// Signed local slope in profile order. Use one-sided differences at the ends.
+function tangent(r,i){
+  const l=Math.max(0,i-1),h=Math.min(i+1,r.samples.length-1);
+  return Math.atan2(r.samples[h][2]-r.samples[l][2],r.chain[h]-r.chain[l]);
+}
+function angleText(r,i){
+  const deg=Number((tangent(r,i)*180/Math.PI).toFixed(1));
+  return (deg>0?'+':'')+deg.toFixed(1)+'°';
+}
+const lens=$('lens');
+let detail=null,zoomFactor=1;
+function closeDetail(){detail=null;lens.hidden=true;}
+function placeDetail(){
+  if(!detail)return;
+  const rect=chart.getBoundingClientRect(),w=lens.offsetWidth,h=lens.offsetHeight;
+  const beside=rect.left>w+24;
+  const top=beside?rect.top+(rect.height-h)/2:
+    rect.top>=h+14||rect.top>innerHeight-rect.bottom?rect.top-h-8:rect.bottom+8;
+  lens.style.left=(beside?rect.left-w-22:(innerWidth-w)/2)+'px';
+  lens.style.top=Math.max(6,Math.min(innerHeight-h-6,top))+'px';
+}
+function showDetail(k,i,preview=false){
+  const r=toeDrag?.preview||current;
+  if(!r||!r.samples[i])return closeDetail();
+  const color=k==='A'?A:B;
+  detail={k,i,preview};lens.hidden=false;
+  lens.style.setProperty('--accent',color);
+  put('lensToe',k==='A'?'Toe':'Crest');put('lensAngle',angleText(r,i));
+  put('lensStation','Station '+fmt(r.chain[i],3)+' m');
+  put('lensZ','Z '+fmt(r.samples[i][2],3)+' m');
+  const {c,w,h}=canvasContext('detailPlot');
+  const cx=w/2,cy=h/2,scale=w*zoomFactor/6;
+  const x=j=>cx+(r.chain[j]-r.chain[i])*scale;
+  const y=j=>cy-(r.samples[j][2]-r.samples[i][2])*scale;
+  const grid=tick(22/scale),step=grid*scale;
+  for(let d=0;d<=Math.max(cx,cy);d+=step){
+    for(const sign of [-1,1]){
+      const offset=d*sign,col=d?'#dfebef':'#adc3cc';
+      stroke(c,[[cx+offset,0],[cx+offset,h]],col);
+      stroke(c,[[0,cy+offset],[w,cy+offset]],col);
+    }
+  }
+  let lo=i,hi=i;
+  while(lo>0&&x(lo)>0)lo--;
+  while(hi+1<r.samples.length&&x(hi)<w)hi++;
+  const points=Array.from({length:hi-lo+1},(_,j)=>[x(lo+j),y(lo+j)]);
+  stroke(c,points,ink,2);
+  for(const pt of points)circle(c,...pt,2.5,ink);
+  const a=tangent(r,i),dx=0.38*w*Math.cos(a),dy=0.38*w*Math.sin(a);
+  c.setLineDash([6,4]);stroke(c,[[cx-dx,cy+dy],[cx+dx,cy-dy]],color,2);c.setLineDash([]);
+  circle(c,cx,cy,7,color,true);circle(c,cx,cy,2,'white');
+  put('gridLabel','1:1 · '+grid+' m grid');
+  $('lessZoom').disabled=zoomFactor<=0.5;$('moreZoom').disabled=zoomFactor>=4;
+  const other=k==='A'?r.bi:r.ai;
+  for(const [id,dir] of [['stepLeft',-1],['stepRight',1]]){
+    $(''+id).disabled=!!toeDrag||preview||!r.a||i+dir<0||i+dir>=r.samples.length||(k==='A'?i+dir>=other:i+dir<=other);
+  }
+  placeDetail();
+}
+
+function inspectToe(k){
+  if(!current.a)return;
+  editing='';updateHint();drawProfile();
+  showDetail(k,current[k.toLowerCase()+'i']);
+}
+function applyPick(k,i){
+  const r=current,a=k==='A'?i:r.ai,b=k==='B'?i:r.bi;
+  if(a>=b||a<0||b>=r.samples.length){
+    put('hint','Choose the toe before the crest along the section.');return;
+  }
+  if(r.samples[a][2]>r.samples[b][2]){
+    put('hint','Choose a crest at or above the toe elevation.');return;
+  }
+  if(a!==r.ai||b!==r.bi){
+    r.manual=[a,b];measure(r,target,minWidth);refresh();
+  }
+  inspectToe(k);
+}
+function nudge(dir){
+  if(detail&&!detail.preview&&!toeDrag)applyPick(detail.k,detail.i+dir);
+}
+on('stepLeft',()=>nudge(-1));on('stepRight',()=>nudge(1));
+on('closeDetail',closeDetail);
+for(const [id,f] of [['lessZoom',0.5],['moreZoom',2]])on(id,()=>{
+  zoomFactor*=f;showDetail(detail.k,detail.i,detail.preview);
+});
+window.addEventListener('scroll',placeDetail,{passive:true});
+window.addEventListener('resize',()=>{if(detail)showDetail(detail.k,detail.i,detail.preview);});
+
+function triangle(c,x,y,r,color){
+  c.beginPath();c.moveTo(x,y-r);c.lineTo(x+r,y+r*.92);c.lineTo(x-r,y+r*.92);c.closePath();
+  c.fillStyle=color;c.fill();
+}
+function renderProfile(c,w,h,r,exporting){
+  const wide=exporting;
+  const L=wide?110:56,R=w-(wide?24:20),T=wide?55:24,D=h-(wide?88:43);
+  const s=r.chain,length=s.at(-1)||1;
+  let low=Infinity,high=-Infinity;
+  for(const pt of r.samples){low=Math.min(low,pt[2]);high=Math.max(high,pt[2]);}
+  const pad=Math.max(.05,(high-low)*(wide ? .05 : .10));low-=pad;high+=pad;
+  const x=v=>L+(R-L)*(.045+v*.91/length),y=z=>D-(z-low)*(D-T)/(high-low);
+  const point=i=>[x(s[i]),y(r.samples[i][2])];
+  const ground='#4a6fa5',orange='#ffa000',txt=wide?'#111':muted;
+  c.fillStyle='white';c.fillRect(0,0,w,h);
+  c.font=wide?'20px Arial, sans-serif':'11px Arial, sans-serif';
+  if(wide){
+    c.save();c.font='24px Arial, sans-serif';c.textAlign='center';c.fillStyle='#111';
+    c.fillText('Cross-Section '+r.id,(L+R)/2,38,R-L-16);c.restore();
+    c.save();c.translate(32,(T+D)/2);c.rotate(-Math.PI/2);label(c,'Elevation Z (m)',0,0,txt,'center');c.restore();
+  }else label(c,'Elevation Z (m)',6,13);
+  label(c,'Chainage along cross-section (m)',(L+R)/2,h-(wide?24:5),txt,'center');
+  const dx=tick(length/(wide?8:Math.max(3,Math.floor((R-L)/65)))),dy=tick((high-low)/(wide?9:7));
+  const grid=wide?'#dadada':'#e3eaee';
+  for(let i=0;i*dx<=length*1.04;i++){
+    const px=x(i*dx);
+    stroke(c,[[px,T],[px,D]],grid,1);
+    label(c,Number((i*dx).toPrecision(8)),px,D+(wide?32:16),txt,'center');
+  }
+  const start=Math.ceil(low/dy);
+  for(let j=0;j<15;j++){
+    const v=(start+j)*dy;if(v>high)break;
+    const py=y(v);
+    stroke(c,[[L,py],[R,py]],grid,1);
+    label(c,Number(v.toFixed(6)),L-(wide?12:6),py+(wide?7:4),txt,'right');
+  }
+  if(wide){c.strokeStyle='#181818';c.lineWidth=1.7;c.strokeRect(L,T,R-L,D-T);}
+  const points=r.samples.map((_,i)=>point(i));
+  stroke(c,points,ground,wide?3:2);
+  if(points.length===1)circle(c,...points[0],3,ground);
+  if(r.width!=null){
+    const ends=[r.rise,r.fall].map(pt=>[x(pt.s),y(r.level)]);
+    c.save();c.setLineDash(wide?[14,8]:[6,4]);stroke(c,ends,orange,wide?4:2.5);c.restore();
+    for(const p of ends)circle(c,...p,wide?7:4,orange);
+  }
+  if(r.a){
+    const [tx,ty]=point(r.ai),[cx,cy]=point(r.bi);
+    if(!wide){
+      handles=[{k:'A',px:tx,py:ty},{k:'B',px:cx,py:cy}];
+      if(toeDrag)circle(c,...point(toeDrag.k==='A'?r.ai:r.bi),13,(toeDrag.k==='A'?A:B)+'33');
+    }
+    circle(c,tx,ty,wide?9:7,wide?'green':A,!wide);
+    triangle(c,cx,cy,wide?10:7,wide?'red':B);
+  }
+  if(!wide){
+    sampleAt=px=>{
+      const station=(px-x(0))*length/(x(length)-x(0));
+      let i=0,j=s.length-1;
+      while(i<j){const m=(i+j)>>1;if(s[m]<station)i=m+1;else j=m;}
+      return i&&station-s[i-1]<s[i]-station?i-1:i;
+    };
+    return;
+  }
+  const labels=['Ground profile'];
+  if(r.a){
+    labels.push('Toe (RL = '+metres(r.a[2])+')','Crest (Height = '+metres(r.height)+')');
+    if(r.width!=null)labels.push('Width @ '+target+' m = '+metres(r.width));
+  }else labels.push('Error: fewer than two vertices');
+  c.font='17px Arial, sans-serif';
+  const width=Math.max(...labels.map(t=>c.measureText(t).width))+74,height=labels.length*26+11;
+  const options=[T+8,D-height-8].flatMap(top=>[R-width-8,L+8,(L+R-width)/2].map(left=>[left,top]));
+  const score=([left,top])=>{
+    const inside=([a,b])=>a>left-10&&a<left+width+10&&b>top-10&&b<top+height+10;
+    return points.filter(inside).length+(r.a&&[point(r.ai),point(r.bi)].some(inside)?points.length+1:0);
+  };
+  const [l,t]=options.sort((a,b)=>score(a)-score(b))[0];
+  c.fillStyle='#ffffffec';c.fillRect(l,t,width,height);c.strokeStyle='#c9ced2';c.lineWidth=1.4;c.strokeRect(l,t,width,height);
+  labels.forEach((text,i)=>label(c,text,l+54,t+21+i*26,'#111'));
+  stroke(c,[[l+8,t+15],[l+44,t+15]],ground,3);
+  if(r.a){
+    circle(c,l+26,t+41,9,'green');triangle(c,l+26,t+67,10,'red');
+    if(r.width!=null){c.save();c.setLineDash([14,8]);stroke(c,[[l+8,t+93],[l+44,t+93]],orange,4);c.restore();}
+  }
+}
+function profileChart(canvas,r){renderProfile(canvas.getContext('2d'),canvas.width,canvas.height,r,true);}
+function drawProfile(){
+  if(!current)return;
+  const {c,w,h}=canvasContext('profile'),r=toeDrag?.preview||current;
+  handles=[];renderProfile(c,w,h,r,false);
+  if(toeDrag)showDetail(toeDrag.k,pickIndex(r,toeDrag.k));
+}
+const pickIndex=(r,k)=>k==='A'?r.ai:r.bi;
+function hitToe(e){
+  if(editing)return null;
+  const dist=h=>Math.hypot(h.px-e.offsetX,h.py-e.offsetY);
+  return handles.slice().sort((a,b)=>dist(a)-dist(b)).find(h=>dist(h)<=(e.pointerType==='touch'?22:13));
+}
+chart.onpointerdown=e=>{
+  if(toeDrag||e.button!==0||!e.isPrimary)return;
+  const hit=hitToe(e);
+  if(!hit)return;
+  const {k,px}=hit;
+  toeDrag={id:e.pointerId,k,offset:e.offsetX-px,preview:{...current},origin:e.clientX};
+  chart.setPointerCapture(e.pointerId);
+  chart.style.cursor='grabbing';
+  put('hint','Release to apply the edit. Press Esc to cancel.');
+  drawProfile();
+};
+function moveDrag(e){
+  const {k,offset,preview:r,origin}=toeDrag;
+  if(Math.abs(e.clientX-origin)<1&&!toeDrag.moved)return;
+  toeDrag.moved=true;
+  const idx=sampleAt(e.offsetX-offset);
+  const i=k==='A'?Math.min(idx,r.bi-1):Math.max(idx,r.ai+1);
+  if(!r.samples[i]||i===pickIndex(r,k))return;
+  if(k==='A'?r.samples[i][2]>r.b[2]:r.samples[i][2]<r.a[2])return;
+  r.manual=k==='A'?[i,r.bi]:[r.ai,i];
+  measure(r,target,minWidth);
+  measurements(r);drawProfile();drawPlan();
+}
+function endDrag(commit){
+  if(!toeDrag)return;
+  const {id,k,preview:r}=toeDrag;toeDrag=null;
+  if(chart.hasPointerCapture(id))chart.releasePointerCapture(id);
+  chart.style.cursor='';closeDetail();updateHint();
+  if(commit&&r.ai<r.bi)applyPick(k,pickIndex(r,k));
+  else{measurements(current);drawProfile();drawPlan();}
+}
+chart.onpointermove=e=>{
+  if(editing&&!toeDrag){showDetail(editing,sampleAt(e.offsetX),true);return;}
+  if(!toeDrag)chart.style.cursor=hitToe(e)?'grab':'';
+  else if(e.pointerId===toeDrag.id)moveDrag(e);
+};
+chart.onpointerleave=()=>{if(detail?.preview)closeDetail();};
+chart.onpointerup=e=>{
+  if(e.pointerId!==toeDrag?.id)return;
+  moveDrag(e);endDrag(true);
+  chart.style.cursor=hitToe(e)?'grab':'';
+};
+chart.onpointercancel=chart.onlostpointercapture=e=>{if(e.pointerId===toeDrag?.id)endDrag(false);};
+window.addEventListener('blur',()=>endDrag(false));
+chart.onclick=e=>{if(editing)applyPick(editing,sampleAt(e.offsetX));};
+const redraw=new ResizeObserver(()=>{if(current){drawPlan();drawProfile();}});
+redraw.observe($('mapBox'));redraw.observe($('profileBox'));
+
+// PNG is already compressed. Store each entry directly in a standard UTF-8 ZIP.
+const crcTable=Uint32Array.from({length:256},(_,n)=>{
+  for(let i=0;i<8;i++)n=(n>>>1)^((n&1)?0xedb88320:0);
+  return n;
+});
+function zipCharts(){
+  const files=[],directory=[],names=new Set(),encoder=new TextEncoder();
+  const now=new Date(),time=(now.getHours()<<11)|(now.getMinutes()<<5)|(now.getSeconds()>>1);
+  const date=((now.getFullYear()-1980)<<9)|((now.getMonth()+1)<<5)|now.getDate();
+  let offset=0,dirSize=0;
+  const limit=()=>{throw Error('Archive too large. Split the survey into smaller files.');};
+  function add(id,bytes){
+    let stem=Array.from(id.replace(/[<>:"/\\|?*\x00-\x1f]/g,'_')).slice(0,60).join('').replace(/[. ]+$/,'')||'section';
+    if(/^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(stem))stem='_'+stem;
+    let name=stem+'.png';
+    for(let i=2;names.has(name.toLowerCase());i++)name=stem+'_'+i+'.png';
+    names.add(name.toLowerCase());
+    const path=encoder.encode(name);
+    let crc=0xffffffff;
+    for(const byte of bytes)crc=(crc>>>8)^crcTable[(crc^byte)&255];
+    const local=new DataView(new ArrayBuffer(30));
+    local.setUint32(0,0x04034b50,true);local.setUint16(4,20,true);
+    local.setUint16(6,0x800,true);local.setUint16(10,time,true);local.setUint16(12,date,true);
+    local.setUint32(14,~crc,true);local.setUint32(18,bytes.length,true);local.setUint32(22,bytes.length,true);
+    local.setUint16(26,path.length,true);
+    const entry=new DataView(new ArrayBuffer(46));
+    entry.setUint32(0,0x02014b50,true);entry.setUint16(4,20,true);
+    new Uint8Array(entry.buffer,6,26).set(new Uint8Array(local.buffer,4));
+    entry.setUint32(42,offset,true);
+    files.push(local.buffer,path,bytes);directory.push(entry.buffer,path);
+    offset+=30+path.length+bytes.length;dirSize+=46+path.length;
+    if(offset+dirSize+22>=0xffffffff||names.size>=65535)limit();
+  }
+  function finish(){
+    const end=new DataView(new ArrayBuffer(22));
+    end.setUint32(0,0x06054b50,true);
+    end.setUint16(8,names.size,true);end.setUint16(10,names.size,true);
+    end.setUint32(12,dirSize,true);end.setUint32(16,offset,true);
+    return new Blob([...files,...directory,end.buffer],{type:'application/zip'});
+  }
+  return {add,finish};
+}
+on('charts',async()=>{
+  const dialog=$('chartProgress'),bar=$('chartBar'),canvas=document.createElement('canvas');
+  canvas.width=1350;canvas.height=675;
+  const zip=zipCharts();
+  bar.max=rows.length;bar.value=0;
+  $('charts').disabled=true;
+  dialog.showModal();
+  $('cancelCharts').onclick=()=>dialog.close();
+  try{
+    for(const [i,r] of rows.entries()){
+      put('chartStatus','Chart '+(i+1)+' of '+rows.length+' · '+r.id);
+      profileChart(canvas,r);
+      const png=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+      if(!png)throw Error('Could not render '+r.id);
+      const bytes=new Uint8Array(await png.arrayBuffer());
+      if(!dialog.open)return;
+      zip.add(r.id,bytes);bar.value=i+1;
+    }
+    save('_windrow_charts.zip',zip.finish());
+  }catch(error){notice('Chart export failed. '+error.message);}
+  finally{dialog.close();canvas.width=0;$('charts').disabled=false;}
+});
+
+</script>
+</body></html>
