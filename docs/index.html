@@ -24,8 +24,15 @@ button.primary{background:#08756e;border-color:#08756e;color:white}
 button.primary:hover:enabled{background:#055b57}
 header button{background:#264353;border-color:#4a6676}
 header button:enabled:hover{background:#345768}
-header button.primary{background:#81e2c9;color:#103a38;border-color:#81e2c9}
-header button.primary:enabled:hover{background:#99eed7}
+#downloads{position:relative;margin-left:auto}
+#downloads summary{list-style:none;cursor:pointer;background:#81e2c9;color:#103a38;border-radius:6px;padding:8px 13px;font-size:13px;font-weight:600}
+#downloads summary::-webkit-details-marker{display:none}
+#downloads summary span{margin-left:12px;display:inline-block}
+#downloads[open] summary span{transform:rotate(180deg)}
+#downloadList{position:absolute;z-index:15;right:0;top:calc(100% + 8px);width:min(244px,92vw);padding:6px;border:1px solid var(--line);border-radius:9px;background:white;color:var(--ink);box-shadow:0 8px 24px #112e4126;max-height:70vh;overflow:auto}
+#downloadList button{display:block;width:100%;text-align:left;background:white;border:0;padding:9px 12px}
+#downloadList button:enabled:hover,#downloadList button:focus-visible{background:#e5f6ef;color:#095e59}
+#downloadList div{padding:10px 12px 4px;border-top:1px solid var(--line);margin-top:4px;font-size:12px;color:var(--muted);font-weight:600}
 .grow{flex:1}
 .small,small{font-size:12px;color:var(--muted)}
 header small{color:#a9c4cd}
@@ -98,7 +105,18 @@ dialog::backdrop{background:#071e2c80}
 <header><div>
 <svg width="38" height="38" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="9" fill="#254b59"/><path d="M7 7l8 25h13" fill="none" stroke="#79dfc7" stroke-width="3.5"/><path d="M16 7l7 17h11" fill="none" stroke="#ffab70" stroke-width="3.5"/><g fill="white"><circle cx="15" cy="32" r="2.4"/><circle cx="23" cy="24" r="2.4"/></g></svg>
 <h1>Ramp Toe Lines</h1><small>Offline workspace</small><div class="grow"></div>
-<button id="open">Open sections</button><button id="audit" disabled>Audit CSV</button><button id="dxf" disabled>Toe-line DXF</button><button id="sectionDXF" disabled title="Export all accepted toe-to-toe lines in 3D">Cross-section DXF</button><button class="primary" id="export" disabled>↓ &nbsp;Toe-line CSV</button>
+<button id="open">Open sections</button>
+<details id="downloads">
+<summary>↓ &nbsp; Downloads <span aria-hidden="true">▾</span></summary>
+<div id="downloadList">
+<button id="export" disabled>Toe-line CSV</button>
+<button id="audit" disabled>Audit CSV</button>
+<button id="dxf" disabled>Toe-line DXF</button>
+<div>Cross-section DXF</div>
+<button id="sectionDXF" disabled>Three layers by width</button>
+<button id="singleDXF" disabled>Single layer</button>
+</div>
+</details>
 </div></header>
 <main>
 <input type="file" id="sectionsFile" accept=".csv,text/csv" hidden><input type="file" id="refFile" accept=".csv,text/csv" hidden>
@@ -448,13 +466,14 @@ function dxf(valid){
 }
 const sectionLayers=[['CS_BELOW_20M',1],['CS_20_TO_21M',2],['CS_ABOVE_21M',3]];
 function widthBand(width){return width<20?0:width>21?2:1;}
-function sectionDXF(valid){
+function sectionDXF(valid,singleLayer=false){
   if(!valid.length)throw Error('No accepted cross sections.');
-  return dxfDocument(sectionLayers,add=>{
+  const shared='CROSS_SECTIONS';
+  return dxfDocument(singleLayer?[[shared,7]]:sectionLayers,add=>{
     for(const {id,a,b} of valid){
       const length=distance(a,b);
       const [layer,colour]=sectionLayers[widthBand(length)];
-      add(0,'LINE',8,layer,62,colour,10,a[0],20,a[1],30,a[2],11,b[0],21,b[1],31,b[2],
+      add(0,'LINE',8,singleLayer?shared:layer,62,colour,10,a[0],20,a[1],30,a[2],11,b[0],21,b[1],31,b[2],
           1001,'RAMPWIDTHTOOL',1000,id,1040,length);
     }
   });
@@ -513,7 +532,7 @@ function refresh(){
     else filter='';
   }
   setFilter();
-  $('sectionDXF').disabled=!valid.length;
+  $('singleDXF').disabled=$('sectionDXF').disabled=!valid.length;
   $('audit').disabled=false;$('export').disabled=$('dxf').disabled=valid.length<2;
   const warnings=[];
   if(valid.length<2)warnings.push('Two accepted sections are required to export toe lines.');
@@ -584,7 +603,21 @@ on('swap',()=>{current.flip=!current.flip;refresh();});
 on('exclude',()=>{current.excluded=!current.excluded;refresh();});
 on('reset',()=>{current.manual=null;current.flip=current.initialFlip;current.excluded=false;refresh();});
 for(const k of ['A','B'])on('pick'+k,()=>{closeDetail();pending=null;editing=editing===k?'':k;updateHint();drawProfile();});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&current){endToeDrag(false);closeDetail();editing='';pending=null;updateHint();drawProfile();}});
+const downloads=$('downloads');
+function closeDownloads(){
+  downloads.open=false;
+  downloads.querySelector('summary').focus({preventScroll:true});
+}
+document.addEventListener('click',e=>{
+  if(!downloads.contains(e.target))downloads.open=false;
+});
+downloads.addEventListener('focusout',e=>{
+  if(e.relatedTarget&&!downloads.contains(e.relatedTarget))downloads.open=false;
+});
+$('downloadList').addEventListener('click',e=>{if(e.target.closest('button'))closeDownloads();});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&downloads.open)return closeDownloads();
+  if(e.key==='Escape'&&current){endToeDrag(false);closeDetail();editing='';pending=null;updateHint();drawProfile();}});
 function canvasContext(id){
   const canvas=$(id),w=canvas.clientWidth,h=canvas.clientHeight,dpr=window.devicePixelRatio||1;
   canvas.width=w*dpr;canvas.height=h*dpr;
@@ -913,6 +946,7 @@ function save(suffix,content){
 }
 on('audit',()=>save('_audit.csv',auditCSV(rows)));
 on('export',()=>save('_generated_toelines.csv',toeCSV(valid)));
+on('singleDXF',()=>save('_cross_sections_single_layer.dxf',sectionDXF(valid,true)));
 on('sectionDXF',()=>save('_cross_sections.dxf',sectionDXF(valid)));
 on('dxf',()=>save('_generated_toelines.dxf',dxf(valid)));
 async function inflate(b64){
