@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'">
-<title>Ramp Toe Lines</title>
+<title>Ramp Width Audit</title>
 <style>
 *{box-sizing:border-box}
 :root{--ink:#172e3c;--muted:#58707d;--line:#d7e0e4;--bg:#eff3f5;--a:#007e79;--b:#c55a1c;--blue:#2468bd;--mono:'Consolas','Liberation Mono',monospace}
@@ -104,7 +104,7 @@ dialog::backdrop{background:#071e2c80}
 <body>
 <header><div>
 <svg width="38" height="38" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="9" fill="#254b59"/><path d="M7 7l8 25h13" fill="none" stroke="#79dfc7" stroke-width="3.5"/><path d="M16 7l7 17h11" fill="none" stroke="#ffab70" stroke-width="3.5"/><g fill="white"><circle cx="15" cy="32" r="2.4"/><circle cx="23" cy="24" r="2.4"/></g></svg>
-<h1>Ramp Toe Lines</h1><small>Offline workspace</small><div class="grow"></div>
+<h1>Ramp Width Audit</h1><small>Survey Department</small><div class="grow"></div>
 <button id="open">Open sections</button>
 <details id="downloads">
 <summary>↓ &nbsp; Downloads <span aria-hidden="true">▾</span></summary>
@@ -116,6 +116,9 @@ dialog::backdrop{background:#071e2c80}
 <div>Cross-section DXF</div>
 <button id="sectionDXF" disabled>Three layers by width</button>
 <button id="singleDXF" disabled>Single layer</button>
+<div>ID tag CSV</div>
+<button id="tagA" disabled>ToeA points</button>
+<button id="tagB" disabled>ToeB points</button>
 </div>
 </details>
 </div></header>
@@ -444,6 +447,11 @@ function linesFor(valid){
 function toeCSV(valid){
   return csv([header,...linesFor(valid).flatMap(([name,line])=>line.map((pt,i)=>[name,i+1,...pt]))]);
 }
+// Use section order on both sides so rows line up even though ToeA runs backwards.
+function idTagCSV(valid,side){
+  if(side!=='a'&&side!=='b')throw Error('Select ToeA or ToeB.');
+  return csv([['ID','X','Y','Z'],...valid.map(r=>[r.id,...r[side]])]);
+}
 function auditCSV(rows){
   const f=x=>x==null?'':x.toFixed(4);
   return csv([['Cross_Section_ID','Detection','Selection','Review','Start_is','ToeA_Vertex','ToeB_Vertex',
@@ -484,7 +492,7 @@ function sectionDXF(valid,singleLayer=false){
     }
   });
 }
-if(typeof module!=='undefined')module.exports={defaults,readCSV,detect,reference,join,toeCSV,auditCSV,dxf,sectionDXF,median};
+if(typeof module!=='undefined')module.exports={defaults,readCSV,detect,reference,join,toeCSV,idTagCSV,auditCSV,dxf,sectionDXF,median};
 
 </script>
 <script>
@@ -538,7 +546,7 @@ function refresh(){
     else filter='';
   }
   setFilter();
-  $('singleDXF').disabled=$('sectionDXF').disabled=!valid.length;
+  $('tagA').disabled=$('tagB').disabled=$('singleDXF').disabled=$('sectionDXF').disabled=!valid.length;
   $('charts').disabled=$('audit').disabled=false;$('export').disabled=$('dxf').disabled=valid.length<2;
   const warnings=[];
   if(valid.length<2)warnings.push('Two accepted sections are required to export toe lines.');
@@ -953,6 +961,8 @@ function save(suffix,content){
 }
 on('audit',()=>save('_audit.csv',auditCSV(rows)));
 on('export',()=>save('_generated_toelines.csv',toeCSV(valid)));
+on('tagA',()=>save('_ToeA_ID_tags.csv',idTagCSV(valid,'a')));
+on('tagB',()=>save('_ToeB_ID_tags.csv',idTagCSV(valid,'b')));
 on('singleDXF',()=>save('_cross_sections_single_layer.dxf',sectionDXF(valid,true)));
 on('sectionDXF',()=>save('_cross_sections.dxf',sectionDXF(valid)));
 on('dxf',()=>save('_generated_toelines.dxf',dxf(valid)));
