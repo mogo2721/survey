@@ -89,9 +89,9 @@ button.active{background:#e0efff;border-color:#5284c5;color:#215eaa}
 footer{padding:15px 0 24px}
 dialog{border:1px solid #bdccd3;border-radius:12px;color:var(--ink);width:min(520px,94vw);padding:22px}
 dialog::backdrop{background:#071e2c80}
-#params{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0}
-#params label{display:grid;gap:4px;font-size:13px}
-#params input{min-width:0;width:100%}
+.paramGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0 0}
+.paramGrid label{display:grid;gap:4px;font-size:13px}
+.paramGrid input{min-width:0;width:100%}
 #notice{background:#fff0d6;color:#874500;padding:10px 14px;margin:12px 0;border-radius:6px;overflow-wrap:anywhere}
 #empty{margin:7vh auto;text-align:center;padding:64px 20px;max-width:680px}
 #empty h2{font-size:24px}
@@ -122,6 +122,18 @@ dialog::backdrop{background:#071e2c80}
 #useAlt{padding:4px 8px;min-height:28px;color:inherit;border-color:#d4c7ef;font-size:12px}
 #method{margin-left:8px}
 @media(max-width:600px){#filter{max-width:100%;flex:1;min-width:0}#inspector .bar h2{flex-basis:100%}#section{max-width:100px}}
+#config{width:min(580px,95vw);max-height:94dvh}
+#form{display:flex;flex-direction:column;gap:14px;max-height:calc(94dvh - 48px)}
+#settingGroups{overflow:auto;min-height:100px}
+#config details{border:1px solid var(--line);border-radius:8px;overflow:hidden}
+#config details+details{margin-top:10px}
+#config summary{background:#edf5f5;padding:12px 14px;color:#165451;font-weight:600;cursor:pointer}
+#config summary:focus-visible{outline:2px solid var(--a);outline-offset:-3px}
+.groupContent{padding:14px}
+.groupContent p{margin-top:8px}
+.groupContent h3{font-size:13px;border-top:1px solid var(--line);padding-top:12px;margin:14px 0 0}
+.paramGrid label{align-content:space-between}
+@media(max-width:480px){#config{padding:12px}#form{gap:9px}.groupContent{padding:10px}.paramGrid label{font-size:12px}}
 </style>
 </head>
 <body>
@@ -202,24 +214,41 @@ dialog::backdrop{background:#071e2c80}
 <dialog id="confidenceHelp">
 <div class="row"><h2 class="grow">Detection confidence</h2><button id="closeConfidence">Close</button></div>
 <p>Confidence helps prioritise review. It does not measure compliance or give a probability of accuracy.</p>
-<p><b class="confLow">Low</b> · Missing picks, ambiguous geometry (including a continuation over the height limit), a section endpoint, a crossing, a narrow detection, a road angle over 12° or a reference offset over 2 m.</p>
+<p><b class="confLow">Low</b> · Missing picks, ambiguous geometry (including a continuation over the height limit), a section endpoint, a crossing, a narrow detection, a road angle above the toe limit (12° in Classic) or a reference offset over 2 m.</p>
 <p><b class="confMedium">Medium</b> · Other flags, a competing edge or a manual pick. Check the profile before accepting.</p>
 <p><b class="confHigh">High</b> · No detected conflicts, flags or competing edges. Verify critical sections.</p>
 <p>Purple rings show alternative toe positions. Use alternative applies both picks as a manual edit. Reset picks restores the automatic result.</p>
 </dialog>
 <dialog id="config"><form id="form">
 <div class="row"><h2 class="grow">Detection settings</h2><button type="button" id="cancel">Close</button></div>
-<label>Detection method <select id="method"><option value="Enhanced">Enhanced</option><option value="Classic">Classic</option></select></label>
-<p class="small" style="margin:12px 0">Enhanced checks nearby sections and shoulder breaks. Automatic road edges are limited to 12°. With interruptions enabled, matching road surfaces can extend across a raised separator up to 8 m wide, beyond the normal gap limit. Classic uses the previous detector.</p>
-<p class="small" style="margin:12px 0">Presets fill the numeric fields only. Applying settings recalculates all sections and clears manual edits and exclusions.</p>
-<div class="row"><button type="button" id="defaultPreset">Default</button><button type="button" id="preset1">Preset 1</button></div>
-<div id="params"></div>
-<div class="row"><span class="small grow">ToeA runs from high to low ID. ToeB runs from low to high.</span><button class="primary" type="submit">Apply settings</button></div>
+<label class="row">Detection method <select id="method"><option>Enhanced</option><option>Classic</option></select></label>
+<div id="settingGroups">
+<details id="basicGroup" open><summary>Basic Detection Settings</summary>
+<div class="groupContent">
+<div class="row"><span class="small grow">Presets for both methods</span><button type="button" id="defaultPreset">Default</button><button type="button" id="preset1">Preset 1</button></div>
+<div class="paramGrid" id="params"></div>
+</div></details>
+<details id="enhancedGroup"><summary>Enhanced Detection Settings</summary>
+<div class="groupContent">
+<div class="row"><span class="small grow">Road surface and continuity</span><button type="button" id="resetEnhanced">Reset enhanced</button></div>
+<div class="paramGrid" id="surface"></div>
+<p class="small">Flat angle identifies the road surface. A higher Toe angle allows one extra uphill segment at each edge. A lower value trims the edges inward. Set neighbours to 0 to disable continuity checks during detection.</p>
+<h3>Separator recognition</h3>
+<div class="paramGrid" id="separator"></div>
+<p class="small">Matching road surfaces can bridge gaps beyond the basic interruption limit. Set Allowed interruptions to 0 to disable bridging.</p>
+<h3>Windrow rejection</h3>
+<div class="paramGrid" id="crest"></div>
+</div></details>
+</div>
+<p class="small" id="classicNote" hidden>Classic uses only Basic Detection Settings.</p>
+<p class="small">Applying settings recalculates all sections and clears manual edits and exclusions.</p>
+<div class="row"><span class="grow"></span><button type="button" id="resetAll">Reset all values</button><button class="primary" type="submit">Apply settings</button></div>
 </form></dialog>
 <script>
 'use strict';
 // RampWidthTool's resampling and candidate rules, ported from ramp_core.py.
 const defaults = {angle:12, minWidth:8, interruptions:1, maxGap:3, height:1, step:0.3, noise:0.6, noiseZ:0.1};
+const enhancedDefaults={edgeAngle:12,strip:6,fitLength:3,mismatch:0.5,separatorWidth:8,separatorRise:0.15,crestWidth:4,crestRise:0.5,neighbours:3};
 const header = ['ID','*Vertex Number','*X-Coordinate','*Y-Coordinate','*Z-Coordinate'];
 const distance = (a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
 const xy = (a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
@@ -408,10 +437,10 @@ function projectedLevel(r,a,b,x){
   }
   return level;
 }
-function roadChoices(r,p){
+function roadChoices(r,p,tuning){
   const {samples:q,chain:s}=r,n=q.length-1,choices=[];
   if(n<2)return choices;
-  const z=i=>q[i][2],limit=Math.min(p.angle,12),step=s[1];
+  const z=i=>q[i][2],limit=p.angle,step=s[1];
   const flat=Array.from({length:n},(_,i)=>edgeSlope(r,i)<=limit);
   const strips=[];
   for(let i=0;i<n;){
@@ -433,19 +462,19 @@ function roadChoices(r,p){
     while(l<h&&!flat[h-1])h--;
     add(l,h,0,l!==r.auto.lo||h!==r.auto.hi?'Angle limit':'');
   }
-  const base=choices[0],wide=strips.filter(([a,b])=>s[b]-s[a]>=6);
-  const fit=Math.max(1,Math.round(3/step));
+  const base=choices[0],wide=strips.filter(([a,b])=>s[b]-s[a]>=tuning.strip);
+  const fit=Math.max(1,Math.round(tuning.fitLength/step));
   // Separate local fits allow a crown or superelevation. Only bridge compatible surfaces.
   for(let k=1;p.interruptions>0&&k<wide.length;k++){
     const [a,b]=wide[k-1],[c,e]=wide[k],gap=s[c]-s[b];
-    if(gap>8)continue;
+    if(gap>tuning.separatorWidth)continue;
     if(base&&Math.max(Math.min(b,h)-Math.max(a,l),Math.min(e,h)-Math.max(c,l))*step<4.8)continue;
     const x=(s[b]+s[c])/2;
     const mismatch=Math.abs(projectedLevel(r,Math.max(a,b-fit),b,x)-projectedLevel(r,c,Math.min(e,c+fit),x));
-    if(mismatch>.5)continue;
+    if(mismatch>tuning.mismatch)continue;
     let peak=-Infinity;
     for(let i=b;i<=c;i++)peak=Math.max(peak,z(i));
-    const raised=peak-Math.max(z(b),z(c))>=.15;
+    const raised=peak-Math.max(z(b),z(c))>=tuning.separatorRise;
     if(!raised&&(gap>2.5||Math.abs(z(b)-z(c))>.35))continue;
     const cost=raised?-3.5:1.1;
     const reason=raised?'Possible separator':'Road continuation';
@@ -461,10 +490,10 @@ function roadChoices(r,p){
   for(const [a,b] of wide){
     if(a<l||b>h)continue;
     for(const [x,y] of strips){
-      if(s[y]-s[x]>4)continue;
-      if(y===h&&y+probe<=n&&b<x&&s[x]-s[b]<=3.3&&z(x)-z(b)>=.5&&z(y)-z(y+probe)>.15)
+      if(s[y]-s[x]>tuning.crestWidth)continue;
+      if(y===h&&y+probe<=n&&b<x&&s[x]-s[b]<=3.3&&z(x)-z(b)>=tuning.crestRise&&z(y)-z(y+probe)>.15)
         add(l,b,-3.5,'Possible windrow crest');
-      if(x===l&&x>=probe&&y<a&&s[a]-s[y]<=3.3&&z(y)-z(a)>=.5&&z(x)-z(x-probe)>.15)
+      if(x===l&&x>=probe&&y<a&&s[a]-s[y]<=3.3&&z(y)-z(a)>=tuning.crestRise&&z(x)-z(x-probe)>.15)
         add(a,h,-3.5,'Possible windrow crest');
     }
   }
@@ -500,13 +529,44 @@ function roadChoices(r,p){
   }
   return choices;
 }
+// Only adjust the two ends after identifying road strips. Never use a
+// relaxed toe limit to extend an interior strip or bridge an interruption.
+function toeChoices(r,p,tuning){
+  const limit=tuning.edgeAngle, out=[];
+  r.toeLimit=limit;
+  r.flatLimit=p.angle;
+  for(const v of roadChoices(r,p,tuning)){
+    let {lo,hi}=v;
+    const q=r.samples;
+    if(limit<p.angle){
+      while(lo<hi&&edgeSlope(r,lo)>limit)lo++;
+      while(lo<hi&&edgeSlope(r,hi-1)>limit)hi--;
+      if(lo>=hi||r.chain[hi]-r.chain[lo]<p.minWidth)continue;
+      if(lo!==v.lo||hi!==v.hi)v.reason='Angle limit';
+    }else if(limit>p.angle){
+      // Moving away from the road reverses the slope sign at the first toe.
+      const rises=(i,j)=>{
+        const angle=edgeSlope(r,Math.min(i,j));
+        return q[j][2]>q[i][2]&&angle>p.angle&&angle<=limit;
+      };
+      if(lo>0&&rises(lo,lo-1))lo--;
+      if(hi+1<q.length&&rises(hi,hi+1))hi++;
+    }
+    const same=out.find(c=>c.lo===lo&&c.hi===hi);
+    if(same&&same.cost<=v.cost)continue;
+    const a=q[r.flip?hi:lo],b=q[r.flip?lo:hi];
+    const candidate={...v,lo,hi,a,b,w:distance(a,b)};
+    if(same)Object.assign(same,candidate);else out.push(candidate);
+  }
+  return out;
+}
 // Compare local options along the ramp. Cap continuity costs so a genuine change
 // can override adjacent geometry. Never create a toe by averaging neighbouring picks.
-function chooseRoad(rows,p){
+function chooseRoad(rows,p,tuning){
   const spacing=median(rows.slice(1).map((r,i)=>xy(r.center,rows[i].center)))||1;
   function link(a,b,i){
     const u=rows[i-1],v=rows[i],d=xy(u.center,v.center);
-    if(!d||d>2.5*spacing||u.ambiguous||v.ambiguous)return 0;
+    if(!tuning.neighbours||!d||d>2.5*spacing||u.ambiguous||v.ambiguous)return 0;
     const normal=r=>diff(r.pts.at(-1),r.pts[0]).slice(0,2);
     const m=normal(u),n=normal(v);
     if(Math.abs(dot(m,n))<.85*Math.hypot(...m)*Math.hypot(...n))return 0;
@@ -515,11 +575,11 @@ function chooseRoad(rows,p){
     const dz=Math.abs((a.a[2]-b.a[2])-(a.b[2]-b.b[2]));
     return Math.min(1.5,(.17*Math.abs(a.w-b.w)+.11*drift+.3*dz)*Math.min(1,spacing/d));
   }
-  const sets=rows.map(r=>roadChoices(r,p));
+  const sets=rows.map(r=>toeChoices(r,p,tuning));
   for(const [i,list] of sets.entries()){
     // Only compare competing edges. Do not pull a lone physical edge towards a nominal width.
     const nearby=[];
-    for(const dir of [-1,1])for(let j=i+dir;rows[j]&&Math.abs(j-i)<=3;j+=dir){
+    for(const dir of [-1,1])for(let j=i+dir;rows[j]&&Math.abs(j-i)<=tuning.neighbours;j+=dir){
       if(!sets[j].length||xy(rows[j].center,rows[j-dir].center)>2.5*spacing)break;
       if(!sets[j].some(c=>c.reason==='Possible separator'))nearby.push(sets[j][0].w);
     }
@@ -570,24 +630,35 @@ function assess(rows){
     if(r.excluded){r.confidence='Excluded';continue;}
     if(!r.a){r.confidence='Low';continue;}
     const l=Math.min(r.ai,r.bi),h=Math.max(r.ai,r.bi);
-    if(edgeSlope(r,l)>12||edgeSlope(r,h-1)>12)r.flags.push('Road angle >12°');
+    const limit=r.toeLimit??12,flag='Road angle >'+limit+'°';
+    const angle=Math.max(edgeSlope(r,l),edgeSlope(r,h-1));
+    if(angle>limit)r.flags.push(flag);
+    else if(!r.manual&&angle>r.flatLimit)r.flags.push('Toe upslope');
     if(!l||h===r.samples.length-1)r.flags.push('Section boundary reached');
     if(!r.manual){
       if(r.reason)r.flags.push(r.reason);
       const heightConflict=r.flags.includes('Height')&&['Possible separator','Road continuation'].includes(r.reason);
       if(r.closeChoice||r.conflict||heightConflict)r.flags.push('Ambiguous road edge');
     }
-    const severe=['Road angle >12°','Section boundary reached','Ambiguous road edge','Plan crossing','Check side','Narrow','Reference >2 m'];
+    const severe=[flag,'Section boundary reached','Ambiguous road edge','Plan crossing','Check side','Narrow','Reference >2 m'];
     r.confidence=r.flags.some(f=>severe.includes(f))?'Low':r.flags.length||r.manual||r.alternative?'Medium':'High';
   }
 }
-function detect(sections,p=defaults,method="Enhanced"){
+function detect(sections,p=defaults,method="Enhanced",options={}){
   for(const key of Object.keys(defaults)){
     if(!Number.isFinite(p[key])||p[key]<0)throw Error('Invalid setting '+key);
   }
   if(!p.step||!p.minWidth||p.angle>=90||!Number.isInteger(p.interruptions)) throw Error('Check the sample step, minimum width, angle and interruption count.');
   const rows=sections.map((s,i)=>({...s,...profile(s,p),...orient(sections,i),method}));
-  if(method==='Enhanced')chooseRoad(rows,p);
+  if(method==='Enhanced'){
+    const tuning={...enhancedDefaults,...options};
+    for(const key in enhancedDefaults){
+      if(!Number.isFinite(tuning[key])||tuning[key]<0)throw Error('Invalid enhanced setting '+key);
+    }
+    if(tuning.edgeAngle>=90||!tuning.strip||!tuning.fitLength||!Number.isInteger(tuning.neighbours)||tuning.neighbours>20)
+      throw Error('Check the edge angle, road strip, fitting length and neighbour count.');
+    chooseRoad(rows,p,tuning);
+  }
   return rows;
 }
 // Bounding volume hierarchy for exact nearest point on a 3D reference line.
@@ -750,7 +821,7 @@ function sectionDXF(valid,singleLayer=false){
     }
   });
 }
-if(typeof module!=='undefined')module.exports={defaults,readCSV,detect,reference,join,toeCSV,idTagCSV,auditCSV,dxf,sectionDXF,median};
+if(typeof module!=='undefined')module.exports={defaults,enhancedDefaults,readCSV,detect,reference,join,toeCSV,idTagCSV,auditCSV,dxf,sectionDXF,median};
 
 </script>
 <script>
@@ -768,7 +839,9 @@ function install(data,name,p,refData=null,refFile=''){
   const input=readCSV(data),next=detect(input,p),comparison=refData?reference(refData):null;
   sections=input;filename=name;ref=comparison;refName=refFile;$('showRef').checked=false;show(next,p);
 }
-function show(next,p){
+let appliedEnhanced=enhancedDefaults;
+function show(next,p,tuning=enhancedDefaults){
+  appliedEnhanced=tuning;
   rows=next;params={...p};current=rows[0];filter='';editing='';pending=null;
   for(const r of rows)r.initialFlip=r.flip;
   $('empty').hidden=true;$('workspace').hidden=false;
@@ -782,8 +855,9 @@ function refresh(){
   valid=join(rows,params,ref);
   const flagged=rows.filter(r=>r.flags.length);
   put('filename',filename);
-  const preset=[defaults,preset1].findIndex(p=>Object.keys(p).every(k=>p[k]===params[k]));
-  put('sourceInfo',(['Default','Preset 1'][preset]||'Custom')+' · '+rows[0].method+' · '+params.angle+'° · '+params.interruptions+' interruption'+(params.interruptions===1?'':'s')+(ref?' · Reference '+refName:''));
+  const customEnhanced=rows[0].method==='Enhanced'&&Object.keys(enhancedDefaults).some(k=>appliedEnhanced[k]!==enhancedDefaults[k]);
+  const preset=customEnhanced?-1:[defaults,preset1].findIndex(p=>Object.keys(p).every(k=>p[k]===params[k]));
+  put('sourceInfo',(['Default','Preset 1'][preset]||'Custom')+' · '+rows[0].method+' · Flat '+params.angle+'°'+(rows[0].method==='Enhanced'?' · Toe '+appliedEnhanced.edgeAngle+'°':'')+' · '+params.interruptions+' interruption'+(params.interruptions===1?'':'s')+(ref?' · Reference '+refName:''));
   put('compare',ref?'Change reference':'Add reference');$('clearRef').hidden=!ref;$('overlay').hidden=!ref;
   put('count',valid.length+' / '+rows.length);put('npts',valid.length*2);
   put('median',valid.length?fmt(median(valid.map(r=>r.width)))+' m':'–');
@@ -809,7 +883,7 @@ const groups=[
   ['Detection confidence',['Low','Medium','High']],
   ['3D width',[widthFilter,...bands]],
   ['Road features',['Possible separator','Possible windrow crest','Shoulder break','Road continuation','Angle limit']],
-  ['Edge checks',['Ambiguous road edge','Section boundary reached','Road angle >12°','Height','Narrow','Reference >2 m']],
+  ['Edge checks',['Ambiguous road edge','Section boundary reached','Toe upslope','Toe angle exceeded','Height','Narrow','Reference >2 m']],
   ['Toe-line continuity',['Width change','Check side','Plan crossing','Long link','Skipped section','ID gap']],
   ['Input and exclusions',['No road','Too few points','Joined pieces','Gap bridged','Excluded']]
 ];
@@ -829,6 +903,7 @@ function rebuildFilters(){
 }
 function matches(r,value=filter){
   if(['High','Medium','Low'].includes(value))return r.confidence===value;
+  if(value==='Toe angle exceeded')return r.flags.some(flag=>flag.startsWith('Road angle >'));
   if(value==='Manual picks')return !!r.manual;
   if(value==='Alternative available')return !!r.alternative&&!r.excluded;
 
@@ -1283,22 +1358,49 @@ chart.onclick=e=>{
 };
 const redraw=new ResizeObserver(()=>{if(current){drawPlan();drawProfile();}});
 redraw.observe($('mapBox'));redraw.observe($('profileBox'));
-for(const [key,title] of Object.entries(labels)){
-  const el=document.createElement('label');el.textContent=title;
-  const input=document.createElement('input');input.type='number';input.id='p_'+key;input.required=true;
-  input.min=['step','minWidth','maxGap'].includes(key)?0.001:0;
-  input.step=key==='interruptions'?1:'any';
-  if(key==='angle')input.max=89.999;
-  if(key==='interruptions')input.max=100;
-  el.append(input);$('params').append(el);
+const settingLabels={
+  params:labels,
+  surface:{edgeAngle:'Toe angle (°)',strip:'Minimum road strip (m)',fitLength:'Surface fitting length (m)',mismatch:'Maximum level mismatch (m)',neighbours:'Neighbours per side (0–20)'},
+  separator:{separatorWidth:'Maximum separator width (m)',separatorRise:'Minimum separator rise (m)'},
+  crest:{crestWidth:'Maximum crest width (m)',crestRise:'Minimum crest rise (m)'}
+};
+for(const [group,fields] of Object.entries(settingLabels)){
+  for(const [key,title] of Object.entries(fields)){
+    const el=document.createElement('label');el.textContent=title;
+    const input=document.createElement('input');input.type='number';input.id='p_'+key;input.required=true;
+    input.min=['step','minWidth','maxGap','strip','fitLength'].includes(key)?0.001:0;
+    input.step=['interruptions','neighbours'].includes(key)?1:'any';
+    const max={angle:89.999,interruptions:100,edgeAngle:89.999,neighbours:20}[key];
+    if(max)input.max=max;
+    input.oninvalid=()=>{input.closest('details').open=true;};
+    el.append(input);$(group).append(el);
+  }
 }
-function fill(p){for(const key in labels)$('p_'+key).value=p[key];}
-on('settings',()=>{fill(params);$('method').value=current.method;$('config').showModal();});
+function fill(values){for(const key in values)$('p_'+key).value=values[key];}
+function readSettings(template){
+  return Object.fromEntries(Object.keys(template).map(k=>[k,$('p_'+k).valueAsNumber]));
+}
+function syncMethod(){
+  const classic=$('method').value==='Classic';
+  $('enhancedGroup').hidden=classic;
+  $('classicNote').hidden=!classic;
+  if(classic)$('basicGroup').open=true;
+  for(const key in enhancedDefaults)$('p_'+key).disabled=classic;
+}
+$('method').onchange=syncMethod;
+on('settings',()=>{
+  fill(params);fill(appliedEnhanced);$('method').value=current.method;
+  $('basicGroup').open=true;$('enhancedGroup').open=false;
+  syncMethod();$('config').showModal();$('settingGroups').scrollTop=0;
+});
 on('cancel',()=>$('config').close());on('defaultPreset',()=>fill(defaults));on('preset1',()=>fill(preset1));
+on('resetEnhanced',()=>fill(enhancedDefaults));
+on('resetAll',()=>{fill(defaults);fill(enhancedDefaults);});
 $('form').onsubmit=e=>{
   e.preventDefault();if(!clearOK())return;
-  const p=Object.fromEntries(Object.keys(labels).map(k=>[k,+$('p_'+k).value]));
-  try{const next=detect(sections,p,$('method').value);$('config').close();show(next,p);}catch(error){alert(error.message);}
+  const p=readSettings(defaults),method=$('method').value;
+  const tuning=method==='Enhanced'?readSettings(enhancedDefaults):appliedEnhanced;
+  try{const next=detect(sections,p,method,tuning);$('config').close();show(next,p,tuning);}catch(error){alert(error.message);}
 };
 on('open',()=>$('sectionsFile').click());on('browse',()=>$('sectionsFile').click());on('compare',()=>$('refFile').click());
 on('clearRef',()=>{ref=null;refName='';notice();refresh();});
