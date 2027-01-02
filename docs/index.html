@@ -190,14 +190,14 @@ dialog::backdrop{background:#071e2c80}
 <dialog id="config"><form id="form">
 <div class="row"><h2 class="grow">Detection settings</h2><button type="button" id="cancel">Close</button></div>
 <p class="small" style="margin:12px 0">Presets fill the fields below. Applying settings recalculates all sections and clears manual edits and exclusions.</p>
-<div class="row"><button type="button" id="original">Width tool defaults</button><button type="button" id="trial">X ramp trial</button></div>
+<div class="row"><button type="button" id="defaultPreset">Default</button><button type="button" id="preset1">Preset 1</button></div>
 <div id="params"></div>
 <div class="row"><span class="small grow">ToeA runs from high to low ID. ToeB runs from low to high.</span><button class="primary" type="submit">Apply settings</button></div>
 </form></dialog>
 <script>
 'use strict';
 // RampWidthTool's resampling and candidate rules, ported from ramp_core.py.
-const defaults = {angle:6, minWidth:8, interruptions:0, maxGap:3, height:1, step:0.3, noise:0.6, noiseZ:0.1};
+const defaults = {angle:12, minWidth:8, interruptions:1, maxGap:3, height:1, step:0.3, noise:0.6, noiseZ:0.1};
 const header = ['ID','*Vertex Number','*X-Coordinate','*Y-Coordinate','*Z-Coordinate'];
 const distance = (a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
 const xy = (a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
@@ -539,7 +539,7 @@ if(typeof module!=='undefined')module.exports={defaults,readCSV,detect,reference
 <script>
 'use strict';
 const $=id=>document.getElementById(id), on=(id,fun)=>$(id).onclick=fun;
-const trial={...defaults,angle:12,interruptions:1};
+const preset1={...defaults,angle:6,interruptions:0};
 const labels={angle:'Flat angle (°)',minWidth:'Minimum width (m)',interruptions:'Allowed interruptions',maxGap:'Max interruption (m)',height:'Max height difference (m)',step:'Sample step (m)',noise:'Noise gap length (m)',noiseZ:'Noise height change (m)'};
 let sections,rows=[],valid=[],current,params,ref=null,refName='',filename='',filter='',selection=[],editing='',pending=null;
 const A='#007e79',B='#c55a1c',blue='#2468bd',ink='#203b4c',muted='#617985',amber='#bd750b';
@@ -565,8 +565,8 @@ function refresh(){
   valid=join(rows,params,ref);
   const flagged=rows.filter(r=>r.flags.length);
   put('filename',filename);
-  const preset=[defaults,trial].findIndex(p=>Object.keys(p).every(k=>p[k]===params[k]));
-  put('sourceInfo',(['Width tool defaults','X ramp trial'][preset]||'Custom')+' · '+params.angle+'° · '+params.interruptions+' interruption'+(params.interruptions===1?'':'s')+(ref?' · Reference '+refName:''));
+  const preset=[defaults,preset1].findIndex(p=>Object.keys(p).every(k=>p[k]===params[k]));
+  put('sourceInfo',(['Default','Preset 1'][preset]||'Custom')+' · '+params.angle+'° · '+params.interruptions+' interruption'+(params.interruptions===1?'':'s')+(ref?' · Reference '+refName:''));
   put('compare',ref?'Change reference':'Add reference');$('clearRef').hidden=!ref;$('overlay').hidden=!ref;
   put('count',valid.length+' / '+rows.length);put('npts',valid.length*2);
   put('median',valid.length?fmt(median(valid.map(r=>r.width)))+' m':'–');
@@ -1034,7 +1034,7 @@ for(const [key,title] of Object.entries(labels)){
 }
 function fill(p){for(const key in labels)$('p_'+key).value=p[key];}
 on('settings',()=>{fill(params);$('config').showModal();});
-on('cancel',()=>$('config').close());on('original',()=>fill(defaults));on('trial',()=>fill(trial));
+on('cancel',()=>$('config').close());on('defaultPreset',()=>fill(defaults));on('preset1',()=>fill(preset1));
 $('form').onsubmit=e=>{
   e.preventDefault();if(!clearOK())return;
   const p=Object.fromEntries(Object.keys(labels).map(k=>[k,+$('p_'+k).value]));
@@ -1072,7 +1072,7 @@ async function inflate(b64){
 }
 async function example(css,name,comparison,refFile){
   put('welcome','Reading example sections…');$('browse').disabled=$('open').disabled=true;
-  try{install(await inflate(css),name,trial,await inflate(comparison),refFile);}
+  try{install(await inflate(css),name,defaults,await inflate(comparison),refFile);}
   catch(error){put('welcome','Open a cross-section CSV');notice('Example unavailable. '+error.message);}
   finally{$('browse').disabled=$('open').disabled=false;}
 }
